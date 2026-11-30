@@ -44,7 +44,12 @@ module Decidim
           visibility: "all"
         }
         create(:action_log, **common_attrs, user: existing_user)
+        create(:action_log, **common_attrs, user: existing_user)
         create(:action_log, **common_attrs, user: deleted_user)
+        system_log = create(:action_log, **common_attrs, user: existing_user)
+        # rubocop:disable Rails/SkipsModelValidations
+        Decidim::ActionLog.where(id: system_log.id).update_all(user_id: nil, user_type: nil)
+        # rubocop:enable Rails/SkipsModelValidations
 
         deleted_user.destroy!
       end
@@ -57,6 +62,16 @@ module Decidim
         it "does not include nil" do
           expect(my_cell.send(:last_activities_users)).not_to include(nil)
         end
+      end
+
+      describe "#participants_count" do
+        it "counts each user once, including deleted users, and skips logs without a user" do
+          expect(my_cell.participants_count).to eq(2)
+        end
+      end
+
+      it "renders the participants count" do
+        expect(my_cell.call).to have_css(".label", exact_text: "2")
       end
     end
   end
