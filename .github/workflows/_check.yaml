@@ -68,6 +68,16 @@ jobs:
           sudo apt-get update -y
           sudo apt-get -yqq install libpq-dev postgresql-client libfuse2 fonts-ipaexfont-gothic libvips-tools
 
+      # Chrome 158 rejects the "*" origin Capybara uses to clear storage (teamcapybara/capybara#2865)
+      - name: Install Chrome 157
+        run: |
+          wget --no-verbose -O /tmp/chrome.deb https://dl.google.com/linux/chrome/deb/pool/main/g/google-chrome-stable/google-chrome-stable_157.0.8103.78-1_amd64.deb
+          sudo apt-get install -y --allow-downgrades /tmp/chrome.deb
+          rm /tmp/chrome.deb
+
+      - name: Install the ChromeDriver for the installed Chrome
+        uses: nanasess/setup-chromedriver@v2
+
       - name: check imagemagick
         run: |
           export PATH=${GITHUB_WORKSPACE}/vendor/imagemagick7/bin:${PATH}
