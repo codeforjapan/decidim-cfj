@@ -10,7 +10,7 @@ module Decidim
       end
 
       def participants_count
-        @participants_count ||= activities_query.select(:decidim_user_id).distinct.count
+        @participants_count ||= activities_query.select(:user_id).distinct.count
       end
 
       def activities_query
