@@ -420,6 +420,8 @@ ja:
           process_type_mixed_hint: 最大数までの全プロセスを表示します。
           process_types:
             all: 全てのプロセス
+        landing_menu:
+          name: グローバルメニュー
       proposals:
         votes:
           blocked_by_status: 投票できません
