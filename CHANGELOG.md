@@ -1,5 +1,17 @@
 # Change Log
 
+## [1.22.4](https://github.com/codeforjapan/decidim-cfj/compare/v1.22.3...v1.22.4) (2026-12-01)
+
+
+### Bug Fixes
+
+* Awesome のメニューのブロック名を「グローバルメニュー」にする ([#999](https://github.com/codeforjapan/decidim-cfj/issues/999)) ([16c25b5](https://github.com/codeforjapan/decidim-cfj/commit/16c25b57e5cae1c4b7e90203b41dbe3f361b402e))
+* Rack::Attack を利用者の IP で数え、ログインの制限をロケール付きのパスにも効かせる ([#1004](https://github.com/codeforjapan/decidim-cfj/issues/1004)) ([f49d2a6](https://github.com/codeforjapan/decidim-cfj/commit/f49d2a68d2e276aea05d500e9dd6153adb228442))
+* ログイン系の画面にも Content-Security-Policy ヘッダーを付ける ([#991](https://github.com/codeforjapan/decidim-cfj/issues/991)) ([e57f790](https://github.com/codeforjapan/decidim-cfj/commit/e57f790c0e64ab0b9215d7ef9f474375925743cb))
+* 最近のアクティビティのブロックが 500 になるのを直す ([#1001](https://github.com/codeforjapan/decidim-cfj/issues/1001)) ([34f2af2](https://github.com/codeforjapan/decidim-cfj/commit/34f2af28f0f56462ba133d394207db460d449ba3))
+* 座標が NaN の提案・会議で API が 500 になるのを直す ([#1000](https://github.com/codeforjapan/decidim-cfj/issues/1000)) ([188afbf](https://github.com/codeforjapan/decidim-cfj/commit/188afbf6267782417f33b28b326360fc14371d4d))
+* 静的ファイルにも X-Content-Type-Options: nosniff を付ける ([#993](https://github.com/codeforjapan/decidim-cfj/issues/993)) ([841f6d3](https://github.com/codeforjapan/decidim-cfj/commit/841f6d30f74febd5576783f94d1632c05e4a542e))
+
 ## [1.22.3](https://github.com/codeforjapan/decidim-cfj/compare/v1.22.2...v1.22.3) (2026-11-19)
 
 
