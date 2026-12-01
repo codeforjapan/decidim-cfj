@@ -3,35 +3,28 @@
 require "rails_helper"
 
 RSpec.describe "Rack::Attack rules override" do
-  let(:rules) { DecidimCfjRackAttackRules }
+  subject(:discriminator) { configuration.throttles.fetch(throttle_name).block.call(request) }
+
   let(:configuration) { Rack::Attack::Configuration.new }
-  let(:viewer_address) { nil }
-  let(:headers) { viewer_address ? { "HTTP_CLOUDFRONT_VIEWER_ADDRESS" => viewer_address } : {} }
-
-  def build_request(path, method: "GET", params: {}, input: nil, content_type: nil)
-    rack_env = { "REMOTE_ADDR" => "130.176.0.1", "CONTENT_TYPE" => content_type }.compact.merge(headers)
-    options = input ? { input: } : { params: }
-    Rack::Attack::Request.new(Rack::MockRequest.env_for(path, method:, **options, **rack_env))
+  let(:throttle_name) { "requests by ip" }
+  let(:viewer_address) { "198.51.100.10:46532" }
+  let(:path) { "/ja" }
+  let(:http_method) { "GET" }
+  let(:params) { {} }
+  let(:input) { nil }
+  let(:content_type) { nil }
+  let(:rack_env) do
+    { "REMOTE_ADDR" => "130.176.0.1", "HTTP_CLOUDFRONT_VIEWER_ADDRESS" => viewer_address, "CONTENT_TYPE" => content_type }.compact
   end
+  let(:body_options) { input ? { input: } : { params: } }
+  let(:request) { Rack::Attack::Request.new(Rack::MockRequest.env_for(path, method: http_method, **body_options, **rack_env)) }
 
-  def json_request(path, body)
-    build_request(path, method: "POST", input: body, content_type: "application/json")
-  end
+  before { DecidimCfjRackAttackRules.register!(configuration) }
 
-  def discriminator(name, request)
-    configuration.throttles.fetch(name).block.call(request)
-  end
+  describe "client IP" do
+    subject { DecidimCfjRackAttackRules.client_ip(request) }
 
-  before { rules.register!(configuration) }
-
-  describe ".client_ip" do
-    subject { rules.client_ip(build_request("/ja")) }
-
-    context "with an IPv4 viewer address" do
-      let(:viewer_address) { "198.51.100.10:46532" }
-
-      it { is_expected.to eq("198.51.100.10") }
-    end
+    it { is_expected.to eq("198.51.100.10") }
 
     context "with an IPv6 viewer address" do
       let(:viewer_address) { "2001:db8:0:1:2:3:4:5:46532" }
@@ -52,6 +45,8 @@ RSpec.describe "Rack::Attack rules override" do
     end
 
     context "without the header" do
+      let(:viewer_address) { nil }
+
       it { is_expected.to eq("130.176.0.1") }
     end
 
@@ -63,76 +58,138 @@ RSpec.describe "Rack::Attack rules override" do
   end
 
   describe "requests by ip" do
-    let(:viewer_address) { "198.51.100.10:46532" }
+    let(:path) { "/favicon.ico" }
 
-    it "counts the viewer instead of the CloudFront edge" do
-      expect(discriminator("requests by ip", build_request("/favicon.ico"))).to eq("198.51.100.10")
-    end
+    it { is_expected.to eq("198.51.100.10") }
 
     it "keeps the limit configured in Decidim" do
-      throttle = configuration.throttles.fetch("requests by ip")
+      throttle = configuration.throttles.fetch(throttle_name)
       expect([throttle.limit, throttle.period]).to eq([Decidim.throttling_max_requests, Decidim.throttling_period])
     end
   end
 
   describe "limit logins per email" do
+    let(:throttle_name) { "limit logins per email" }
+    let(:http_method) { "POST" }
+    let(:path) { "/ja/users/sign_in" }
     let(:params) { { user: { email: " User@Example.org ", password: "x" } } }
 
-    %w(/users/sign_in /ja/users/sign_in /en/users/sign_in.json).each do |path|
-      it "counts POST #{path} by email" do
-        expect(discriminator("limit logins per email", build_request(path, method: "POST", params:))).to eq("user@example.org")
-      end
+    it { is_expected.to eq("user@example.org") }
+
+    context "without a locale" do
+      let(:path) { "/users/sign_in" }
+
+      it { is_expected.to eq("user@example.org") }
     end
 
-    it "ignores other paths and methods" do
-      expect(discriminator("limit logins per email", build_request("/ja/users/sign_up", method: "POST", params:))).to be_nil
-      expect(discriminator("limit logins per email", build_request("/ja/users/sign_in", params:))).to be_nil
+    context "with a format" do
+      let(:path) { "/en/users/sign_in.json" }
+
+      it { is_expected.to eq("user@example.org") }
     end
 
-    context "with the viewer address" do
-      let(:viewer_address) { "198.51.100.10:46532" }
+    context "with another path" do
+      let(:path) { "/ja/users/sign_up" }
 
-      it "counts a request without an email by viewer" do
-        expect(discriminator("limit logins per email", build_request("/ja/users/sign_in", method: "POST", params: { user: "x" }))).to eq("198.51.100.10")
-      end
+      it { is_expected.to be_nil }
+    end
 
-      it "counts a JSON body by email and leaves it readable" do
-        request = json_request("/ja/users/sign_in", { user: { email: "User@Example.org" } }.to_json)
-        expect(discriminator("limit logins per email", request)).to eq("user@example.org")
+    context "with GET" do
+      let(:http_method) { "GET" }
+
+      it { is_expected.to be_nil }
+    end
+
+    context "without user params" do
+      let(:params) { { user: "x" } }
+
+      it { is_expected.to eq("198.51.100.10") }
+    end
+
+    context "with an email that is not valid UTF-8" do
+      let(:input) { "user[email]=%ff%fe" }
+      let(:content_type) { "application/x-www-form-urlencoded" }
+
+      it { is_expected.to eq("198.51.100.10") }
+    end
+
+    context "with a malformed form body" do
+      let(:input) { "user[email]=a&user[email][x]=b" }
+      let(:content_type) { "application/x-www-form-urlencoded" }
+
+      it { is_expected.to eq("198.51.100.10") }
+    end
+
+    context "with a JSON body" do
+      let(:content_type) { "application/json" }
+      let(:input) { { user: { email: "User@Example.org" } }.to_json }
+
+      it { is_expected.to eq("user@example.org") }
+
+      it "leaves the body readable" do
+        discriminator
         expect(request.body.read).to include("User@Example.org")
       end
+    end
 
-      it "counts an unreadable JSON body by viewer" do
-        expect(discriminator("limit logins per email", json_request("/ja/users/sign_in", "{"))).to eq("198.51.100.10")
-        oversized = { user: { email: "user@example.org", pad: "x" * DecidimCfjRackAttackRules::MAX_JSON_BODY_BYTES } }.to_json
-        expect(discriminator("limit logins per email", json_request("/ja/users/sign_in", oversized))).to eq("198.51.100.10")
-      end
+    context "with a JSON body without user and the email in the query string" do
+      let(:content_type) { "application/json" }
+      let(:path) { "/ja/users/sign_in?user%5Bemail%5D=User@Example.org" }
+      let(:input) { "{}" }
 
-      it "counts a malformed form body by viewer instead of raising" do
-        request = build_request("/ja/users/sign_in", method: "POST", input: "user[email]=a&user[email][x]=b",
-                                                     content_type: "application/x-www-form-urlencoded")
-        expect(discriminator("limit logins per email", request)).to eq("198.51.100.10")
-      end
+      it { is_expected.to eq("user@example.org") }
+    end
+
+    context "with a JSON email that is not valid UTF-8" do
+      let(:content_type) { "application/json" }
+      let(:input) { '{"user":{"email":"\udcff"}}' }
+
+      it { is_expected.to eq("198.51.100.10") }
+    end
+
+    context "with a malformed JSON body" do
+      let(:content_type) { "application/json" }
+      let(:input) { "{" }
+
+      it { is_expected.to eq("198.51.100.10") }
+    end
+
+    context "with an oversized JSON body" do
+      let(:content_type) { "application/json" }
+      let(:input) { { user: { email: "user@example.org", pad: "x" * DecidimCfjRackAttackRules::MAX_JSON_BODY_BYTES } }.to_json }
+
+      it { is_expected.to eq("198.51.100.10") }
     end
   end
 
   describe "limit password recovery attempts per email" do
-    it "counts POST to the locale-prefixed path by email" do
-      request = build_request("/ja/users/password", method: "POST", params: { user: { email: "user@example.org" } })
-      expect(discriminator("limit password recovery attempts per email", request)).to eq("user@example.org")
+    let(:throttle_name) { "limit password recovery attempts per email" }
+    let(:http_method) { "POST" }
+    let(:path) { "/ja/users/password" }
+    let(:params) { { user: { email: "user@example.org" } } }
+
+    it { is_expected.to eq("user@example.org") }
+  end
+
+  describe "limit sms verification attempts per ip" do
+    let(:throttle_name) { "limit sms verification attempts per ip" }
+    let(:path) { "/ja/sms/authorizations" }
+    let(:http_method) { "PUT" }
+
+    it { is_expected.to eq("198.51.100.10") }
+
+    context "with GET" do
+      let(:http_method) { "GET" }
+
+      it { is_expected.to be_nil }
     end
   end
 
-  describe "verification throttles" do
-    let(:viewer_address) { "198.51.100.10:46532" }
+  describe "limit postal letter verification attempts per ip" do
+    let(:throttle_name) { "limit postal letter verification attempts per ip" }
+    let(:path) { "/postal_letter/authorizations" }
+    let(:http_method) { "PATCH" }
 
-    it "counts SMS confirmations by viewer" do
-      expect(discriminator("limit sms verification attempts per ip", build_request("/ja/sms/authorizations", method: "PUT"))).to eq("198.51.100.10")
-      expect(discriminator("limit sms verification attempts per ip", build_request("/ja/sms/authorizations"))).to be_nil
-    end
-
-    it "counts postal letter confirmations by viewer" do
-      expect(discriminator("limit postal letter verification attempts per ip", build_request("/postal_letter/authorizations", method: "PATCH"))).to eq("198.51.100.10")
-    end
+    it { is_expected.to eq("198.51.100.10") }
   end
 end

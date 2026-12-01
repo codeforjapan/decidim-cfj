@@ -26,13 +26,19 @@ module DecidimCfjRackAttackRules
   def self.email(request, path)
     return unless request.post? && request.path.match?(path)
 
-    user = json_media_type?(request) ? json_user(request) : request.params["user"]
-    return client_ip(request) unless user.is_a?(Hash)
+    email = submitted_email(request)
+    return client_ip(request) unless email&.valid_encoding?
 
-    user["email"].to_s.strip.downcase.presence || client_ip(request)
+    email.strip.downcase.presence || client_ip(request)
   rescue Rack::Utils::InvalidParameterError, Rack::Utils::ParameterTypeError, Rack::QueryParser::ParamsTooDeepError,
          Rack::Multipart::Error, EOFError
     client_ip(request)
+  end
+
+  # JSON の本文に user が無ければ、フォームと同じくクエリ文字列も見る
+  def self.submitted_email(request)
+    user = (json_user(request) if json_media_type?(request)) || request.params["user"]
+    user["email"].to_s if user.is_a?(Hash)
   end
 
   def self.json_media_type?(request)
