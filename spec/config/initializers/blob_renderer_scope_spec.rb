@@ -1,0 +1,102 @@
+# frozen_string_literal: true
+
+require "rails_helper"
+
+RSpec.describe "BlobRenderer scope" do
+  subject(:rendered) { Decidim::ContentRenderers::BlobRenderer.new("See #{blob.to_global_id}").render }
+
+  let(:organization) { create(:organization) }
+  let(:other_organization) { create(:organization) }
+  let(:current_organization) { organization }
+  let(:pdf) { Decidim::Dev.test_file("Exampledocument.pdf", "application/pdf") }
+
+  before do
+    ActiveStorage::Current.url_options = { host: organization.host }
+    DecidimCfjBlobRendererScope::Current.organization = current_organization
+  end
+
+  after { DecidimCfjBlobRendererScope::Current.reset }
+
+  def editor_image_blob(org)
+    create(:editor_image, organization: org).file.blob
+  end
+
+  def verification_attachment_blob(org)
+    blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new("document"), filename: "id-document.pdf", content_type: "application/pdf")
+    user = create(:user, :confirmed, organization: org)
+    authorization = Decidim::Authorization.create!(user:, name: "id_documents", unique_id: SecureRandom.hex(4))
+    authorization.verification_attachment.attach(blob)
+    blob
+  end
+
+  def attachment_blob(org)
+    process = create(:participatory_process, organization: org)
+    Decidim::Attachment.create!(attached_to: process, title: { en: "Doc" }, description: { en: "Doc" }, file: pdf, content_type: "application/pdf").file.blob
+  end
+
+  context "with an editor image of the current organization" do
+    let(:blob) { editor_image_blob(organization) }
+
+    it { is_expected.to include("/rails/active_storage/") }
+  end
+
+  context "with an attachment of the current organization" do
+    let(:blob) { attachment_blob(organization) }
+
+    it { is_expected.to include("/rails/active_storage/") }
+  end
+
+  context "with an editor image of another organization" do
+    let(:blob) { editor_image_blob(other_organization) }
+
+    it { is_expected.to eq("See ") }
+  end
+
+  context "with an attachment of another organization" do
+    let(:blob) { attachment_blob(other_organization) }
+
+    it { is_expected.to eq("See ") }
+  end
+
+  context "with a verification attachment" do
+    let(:blob) { verification_attachment_blob(organization) }
+
+    it { is_expected.to eq("See ") }
+  end
+
+  context "with a blob that is not attached" do
+    let(:blob) { ActiveStorage::Blob.create_and_upload!(io: StringIO.new("data"), filename: "data.txt") }
+
+    it { is_expected.to eq("See ") }
+  end
+
+  context "without a current organization" do
+    let(:current_organization) { nil }
+
+    context "with an editor image of any organization" do
+      let(:blob) { editor_image_blob(other_organization) }
+
+      it { is_expected.to include("/rails/active_storage/") }
+    end
+
+    context "with a verification attachment" do
+      let(:blob) { verification_attachment_blob(organization) }
+
+      it { is_expected.to eq("See ") }
+    end
+  end
+
+  describe "middleware" do
+    it "sets the organization of the request" do
+      seen = nil
+      app = ->(_env) { seen = DecidimCfjBlobRendererScope::Current.organization }
+      DecidimCfjBlobRendererScope::Middleware.new(app).call("decidim.current_organization" => other_organization)
+      expect(seen).to eq(other_organization)
+    end
+
+    it "is placed after the organization is resolved" do
+      middlewares = Rails.application.middleware.map(&:klass)
+      expect(middlewares.index(DecidimCfjBlobRendererScope::Middleware)).to be > middlewares.index(Decidim::Middleware::CurrentOrganization)
+    end
+  end
+end
