@@ -29,8 +29,8 @@ RSpec.describe "BlobRenderer scope" do
     blob
   end
 
-  def attachment_blob(org)
-    process = create(:participatory_process, organization: org)
+  def attachment_blob(org, restricted: false)
+    process = create(:participatory_process, *(restricted ? [:restricted] : []), organization: org)
     Decidim::Attachment.create!(attached_to: process, title: { en: "Doc" }, description: { en: "Doc" }, file: pdf, content_type: "application/pdf").file.blob
   end
 
@@ -58,10 +58,46 @@ RSpec.describe "BlobRenderer scope" do
     it { is_expected.to eq("See ") }
   end
 
+  context "with an attachment of a restricted space of the current organization" do
+    let(:blob) { attachment_blob(organization, restricted: true) }
+
+    it "links to the private download that checks the permission" do
+      expect(rendered).to include("/private_downloads/")
+      expect(rendered).not_to include("/rails/active_storage/")
+    end
+  end
+
   context "with a verification attachment" do
     let(:blob) { verification_attachment_blob(organization) }
 
     it { is_expected.to eq("See ") }
+  end
+
+  context "with a variation of an editor image of another organization" do
+    subject(:rendered) do
+      variation = Base64.strict_encode64({ resize_to_fit: [100, 100] }.to_json)
+      Decidim::ContentRenderers::BlobRenderer.new("See #{blob.to_global_id}/#{variation}").render
+    end
+
+    let(:blob) { editor_image_blob(other_organization) }
+
+    it { is_expected.to eq("See ") }
+  end
+
+  context "with the GID in an attribute" do
+    subject(:rendered) { Decidim::ContentRenderers::BlobRenderer.new(%(<img src="#{blob.to_global_id}">)).render }
+
+    context "when the blob is an editor image of the current organization" do
+      let(:blob) { editor_image_blob(organization) }
+
+      it { is_expected.to include("/rails/active_storage/") }
+    end
+
+    context "when the blob is an editor image of another organization" do
+      let(:blob) { editor_image_blob(other_organization) }
+
+      it { is_expected.not_to include("/rails/active_storage/") }
+    end
   end
 
   context "with a blob that is not attached" do
@@ -83,6 +119,12 @@ RSpec.describe "BlobRenderer scope" do
       let(:blob) { verification_attachment_blob(organization) }
 
       it { is_expected.to eq("See ") }
+    end
+
+    context "with an attachment of a restricted space" do
+      let(:blob) { attachment_blob(other_organization, restricted: true) }
+
+      it { is_expected.to include("/private_downloads/") }
     end
   end
 
