@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "rails_helper"
+require "decidim/decidim_awesome/test/factories"
 
 RSpec.describe "BlobRenderer scope" do
   subject(:rendered) { Decidim::ContentRenderers::BlobRenderer.new("See #{blob.to_global_id}").render }
@@ -15,7 +16,10 @@ RSpec.describe "BlobRenderer scope" do
     DecidimCfjBlobRendererScope::Current.organization = current_organization
   end
 
-  after { DecidimCfjBlobRendererScope::Current.reset }
+  after do
+    DecidimCfjBlobRendererScope::Current.reset
+    ActiveStorage::Current.reset
+  end
 
   def editor_image_blob(org)
     create(:editor_image, organization: org).file.blob
@@ -97,6 +101,57 @@ RSpec.describe "BlobRenderer scope" do
       let(:blob) { editor_image_blob(other_organization) }
 
       it { is_expected.not_to include("/rails/active_storage/") }
+    end
+  end
+
+  context "with a variation of an editor image of the current organization" do
+    subject(:rendered) do
+      variation = Base64.strict_encode64({ resize_to_fit: [100, 100] }.to_json)
+      Decidim::ContentRenderers::BlobRenderer.new("See #{blob.to_global_id}/#{variation}").render
+    end
+
+    let(:blob) { editor_image_blob(organization) }
+
+    it { is_expected.to include("/rails/active_storage/representations/") }
+  end
+
+  context "with an Awesome editor image" do
+    let(:blob) { create(:awesome_editor_image, organization: image_organization).file.blob }
+
+    context "when it belongs to the current organization" do
+      let(:image_organization) { organization }
+
+      it { is_expected.to include("/rails/active_storage/") }
+    end
+
+    context "when it belongs to another organization" do
+      let(:image_organization) { other_organization }
+
+      it { is_expected.to eq("See ") }
+    end
+  end
+
+  context "with an attachment of a proposal in a restricted space" do
+    let(:blob) do
+      process = create(:participatory_process, :restricted, organization:)
+      proposal = create(:proposal, component: create(:proposal_component, participatory_space: process))
+      Decidim::Attachment.create!(attached_to: proposal, title: { en: "Doc" }, description: { en: "Doc" }, file: pdf, content_type: "application/pdf").file.blob
+    end
+
+    it { is_expected.to include("/private_downloads/") }
+  end
+
+  context "with several blobs in one text" do
+    subject(:rendered) do
+      Decidim::ContentRenderers::BlobRenderer.new("#{own.to_global_id} #{other.to_global_id} #{own.to_global_id}").render
+    end
+
+    let(:own) { editor_image_blob(organization) }
+    let(:other) { editor_image_blob(other_organization) }
+
+    it "renders each blob by its own record" do
+      expect(rendered.scan("/rails/active_storage/").size).to eq(2)
+      expect(rendered).not_to include("gid://")
     end
   end
 

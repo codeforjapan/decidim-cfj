@@ -25,7 +25,7 @@ module DecidimCfjBlobRendererScope
     return unless blob.is_a?(ActiveStorage::Blob)
 
     blob.attachments.where(record_type: ALLOWED_RECORD_TYPES).map(&:record).find do |record|
-      organization.nil? || record.try(:organization) == organization
+      record && (organization.nil? || record.try(:organization) == organization)
     end
   end
 

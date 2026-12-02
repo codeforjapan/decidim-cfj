@@ -43,8 +43,12 @@ RSpec.describe "Meta image of a blog post" do
     end
   end
 
-  context "when the image is the GlobalID of a blob that cannot be resized" do
-    let(:image_src) { pdf_blob.to_global_id.to_s }
+  context "when the image is the GlobalID of an attachment that cannot be resized" do
+    let(:image_src) do
+      Decidim::Attachment.create!(attached_to: process, title: { en: "Doc" }, description: { en: "Doc" },
+                                  file: Decidim::Dev.test_file("Exampledocument.pdf", "application/pdf"), content_type: "application/pdf")
+                         .file.blob.to_global_id.to_s
+    end
 
     it "does not resolve a meta image" do
       expect(Decidim::MetaImageUrlResolver.new(post_record, organization).resolve).to be_nil
@@ -66,8 +70,8 @@ RSpec.describe "Meta image of a blog post" do
     end
   end
 
-  context "when the image is the GlobalID of a blob" do
-    let(:image_blob) { create_file_blob(filename: "city.jpeg") }
+  context "when the image is the GlobalID of an editor image" do
+    let(:image_blob) { create(:editor_image, organization:).file.blob }
     let(:image_src) { image_blob.to_global_id.to_s }
 
     it "picks the blob" do
@@ -75,8 +79,26 @@ RSpec.describe "Meta image of a blog post" do
     end
   end
 
-  context "when the image is the GlobalID of a blob with a variation key" do
+  context "when the image is the GlobalID of an editor image of another organization" do
+    let(:image_blob) { create(:editor_image).file.blob }
+    let(:image_src) { image_blob.to_global_id.to_s }
+
+    it "does not pick the blob" do
+      expect(resolved_blob).not_to eq(image_blob)
+    end
+  end
+
+  context "when the image is the GlobalID of a blob that is not an editor image" do
     let(:image_blob) { create_file_blob(filename: "city.jpeg") }
+    let(:image_src) { image_blob.to_global_id.to_s }
+
+    it "does not pick the blob" do
+      expect(resolved_blob).not_to eq(image_blob)
+    end
+  end
+
+  context "when the image is the GlobalID of a blob with a variation key" do
+    let(:image_blob) { create(:editor_image, organization:).file.blob }
     let(:image_src) { "#{image_blob.to_global_id}/#{Base64.strict_encode64({ resize_to_limit: [100, 100] }.to_json)}" }
 
     it "picks the blob" do

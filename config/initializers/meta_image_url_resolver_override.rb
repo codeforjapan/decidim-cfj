@@ -6,6 +6,8 @@
 #
 # Also skips blobs that cannot be resized, such as a PDF, which raised while
 # rendering the whole page.
+#
+# A GlobalID resolves only to the blobs that BlobRenderer would show publicly.
 Rails.application.config.to_prepare do
   module DecidimMetaImageUrlResolverBlobIdPatch
     def resolve
@@ -24,9 +26,13 @@ Rails.application.config.to_prepare do
     # GlobalID::Locator does not resolve.
     def find_blob_from_url(url)
       blob_id = url[%r{\Agid://[^/]+/ActiveStorage::Blob/(\d+)(?:/|\z)}, 1]
-      return ActiveStorage::Blob.find_by(id: blob_id) if blob_id
+      return super unless blob_id
 
-      super
+      blob = ActiveStorage::Blob.find_by(id: blob_id)
+      record = DecidimCfjBlobRendererScope.record_for(blob, organization)
+      return if record.nil? || (record.is_a?(Decidim::Attachment) && record.private_download_required?)
+
+      blob
     end
   end
 
