@@ -24,9 +24,13 @@ Rails.application.config.to_prepare do
 
     # The GlobalID may be followed by a variation key, which
     # GlobalID::Locator does not resolve.
+    # Any other gid is not resolved, as GlobalID::Locator also accepts
+    # suffixes such as "?a=1" or ".jpg" and percent-encoded IDs.
     def find_blob_from_url(url)
+      return super unless url.start_with?("gid://")
+
       blob_id = url[%r{\Agid://[^/]+/ActiveStorage::Blob/(\d+)(?:/|\z)}, 1]
-      return super unless blob_id
+      return unless blob_id
 
       blob = ActiveStorage::Blob.find_by(id: blob_id)
       record = DecidimCfjBlobRendererScope.record_for(blob, organization)

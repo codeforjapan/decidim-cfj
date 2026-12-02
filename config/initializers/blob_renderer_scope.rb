@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
-# 本文中の blob の Global ID を URL に置き換えるのは、エディターで貼った画像と添付ファイルだけにする。
-# リクエスト中は、その組織のものに限る。それ以外は存在しない blob と同じく空文字にする。
-# 非公開のスペースの添付ファイルは、権限を確かめる非公開ダウンロードの URL にする。
+# Renders a blob GlobalID in content only for editor images and attachments,
+# of the current organization during a request. Other blobs render as missing.
+# An attachment of a private space links to its private download.
 module DecidimCfjBlobRendererScope
   ALLOWED_RECORD_TYPES = %w(Decidim::EditorImage Decidim::DecidimAwesome::EditorImage Decidim::Attachment).freeze
 
@@ -24,7 +24,7 @@ module DecidimCfjBlobRendererScope
   def self.record_for(blob, organization)
     return unless blob.is_a?(ActiveStorage::Blob)
 
-    blob.attachments.where(record_type: ALLOWED_RECORD_TYPES).map(&:record).find do |record|
+    blob.attachments.where(record_type: ALLOWED_RECORD_TYPES).includes(:record).map(&:record).find do |record|
       record && (organization.nil? || record.try(:organization) == organization)
     end
   end
@@ -46,5 +46,5 @@ end
 Rails.application.config.middleware.use DecidimCfjBlobRendererScope::Middleware
 
 Rails.application.config.to_prepare do
-  Decidim::ContentRenderers::BlobRenderer.prepend(DecidimCfjBlobRendererScope) unless Decidim::ContentRenderers::BlobRenderer.include?(DecidimCfjBlobRendererScope)
+  Decidim::ContentRenderers::BlobRenderer.prepend(DecidimCfjBlobRendererScope)
 end

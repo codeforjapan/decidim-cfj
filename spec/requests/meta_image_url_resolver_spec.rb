@@ -14,6 +14,7 @@ RSpec.describe "Meta image of a blog post" do
     ActiveStorage::Blob.create_and_upload!(io: StringIO.new("%PDF-1.4"), filename: "document.pdf", content_type: "application/pdf")
   end
   let(:resolved_blob) { Decidim::MetaImageUrlResolver.new(post_record, organization).blob }
+  let(:description_blob) { Decidim::MetaImageUrlResolver.new(post_record, organization).send(:blob_from_description) }
 
   before { host! organization.host }
 
@@ -84,6 +85,7 @@ RSpec.describe "Meta image of a blog post" do
     let(:image_src) { image_blob.to_global_id.to_s }
 
     it "does not pick the blob" do
+      expect(description_blob).to be_nil
       expect(resolved_blob).not_to eq(image_blob)
     end
   end
@@ -93,7 +95,41 @@ RSpec.describe "Meta image of a blog post" do
     let(:image_src) { image_blob.to_global_id.to_s }
 
     it "does not pick the blob" do
+      expect(description_blob).to be_nil
       expect(resolved_blob).not_to eq(image_blob)
+    end
+  end
+
+  context "when the image is the GlobalID of an attachment of a restricted space" do
+    let(:image_blob) do
+      restricted_process = create(:participatory_process, :restricted, organization:)
+      Decidim::Attachment.create!(attached_to: restricted_process, title: { en: "Photo" }, description: { en: "Photo" },
+                                  file: Decidim::Dev.test_file("city.jpeg", "image/jpeg"), content_type: "image/jpeg").file.blob
+    end
+    let(:image_src) { image_blob.to_global_id.to_s }
+
+    it "does not pick the blob" do
+      expect(description_blob).to be_nil
+    end
+  end
+
+  ["?a=1", ".jpg", "abc"].each do |suffix|
+    context "when the GlobalID of a blob that is not an editor image ends with #{suffix}" do
+      let(:image_blob) { create_file_blob(filename: "city.jpeg") }
+      let(:image_src) { "#{image_blob.to_global_id}#{suffix}" }
+
+      it "does not pick the blob" do
+        expect(description_blob).to be_nil
+      end
+    end
+  end
+
+  context "when the GlobalID of a blob that is not an editor image has a percent-encoded ID" do
+    let(:image_blob) { create_file_blob(filename: "city.jpeg") }
+    let(:image_src) { "gid://decidim-app/ActiveStorage::Blob/#{image_blob.id.to_s.chars.map { |c| format("%%%02X", c.ord) }.join}" }
+
+    it "does not pick the blob" do
+      expect(description_blob).to be_nil
     end
   end
 

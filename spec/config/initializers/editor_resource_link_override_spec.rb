@@ -214,7 +214,7 @@ describe "Editor resource link override" do
     end
 
     describe "BlobRendererでのBlob GID対応との共存" do
-      let(:blob) { create(:editor_image).file.blob }
+      let(:blob) { create(:editor_image, organization:).file.blob }
       let(:html) { %(<img src="#{blob.to_global_id}">) }
 
       it "Blob GID も従来通り添付ファイルURLに変換される" do
