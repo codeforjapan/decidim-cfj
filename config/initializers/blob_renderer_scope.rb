@@ -24,9 +24,18 @@ module DecidimCfjBlobRendererScope
   def self.record_for(blob, organization)
     return unless blob.is_a?(ActiveStorage::Blob)
 
-    blob.attachments.where(record_type: ALLOWED_RECORD_TYPES).includes(:record).map(&:record).find do |record|
-      record && (organization.nil? || record.try(:organization) == organization)
+    blob.attachments.where(record_type: ALLOWED_RECORD_TYPES).includes(:record).filter_map(&:record).find do |record|
+      shown_in?(record, organization)
     end
+  end
+
+  # A record whose owner cannot be resolved is not shown.
+  def self.shown_in?(record, organization)
+    owner = record.organization
+    owner.present? && (organization.nil? || owner == organization)
+  rescue NameError, ActiveRecord::RecordNotFound => e
+    Rails.logger.warn("[blob_renderer_scope] #{record.class.name}##{record.id} is not shown (#{e.class})")
+    false
   end
 
   protected

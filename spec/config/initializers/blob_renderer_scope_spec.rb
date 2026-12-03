@@ -141,6 +141,64 @@ RSpec.describe "BlobRenderer scope" do
     it { is_expected.to include("/private_downloads/") }
   end
 
+  context "with an attachment whose owner cannot be resolved" do
+    let(:process) { create(:participatory_process, organization:) }
+    let(:attachment) do
+      Decidim::Attachment.create!(attached_to:, title: { en: "Doc" }, description: { en: "Doc" }, file: pdf, content_type: "application/pdf")
+    end
+    let(:blob) { attachment.file.blob }
+
+    context "when the class of the owner is gone" do
+      let(:attached_to) { process }
+
+      before do
+        attachment.update_columns(attached_to_type: "Decidim::Removed::Thing") # rubocop:disable Rails/SkipsModelValidations
+        allow(Rails.logger).to receive(:warn)
+      end
+
+      it { is_expected.to eq("See ") }
+
+      it "logs the record" do
+        rendered
+        expect(Rails.logger).to have_received(:warn).with("[blob_renderer_scope] Decidim::Attachment##{attachment.id} is not shown (NameError)")
+      end
+
+      context "without a current organization" do
+        let(:current_organization) { nil }
+
+        it { is_expected.to eq("See ") }
+      end
+    end
+
+    context "when the owner is gone" do
+      let(:attached_to) { create(:proposal, component: create(:proposal_component, participatory_space: create(:participatory_process, :restricted, organization:))) }
+
+      before do
+        attachment
+        attached_to.delete
+      end
+
+      it { is_expected.to eq("See ") }
+
+      context "without a current organization" do
+        let(:current_organization) { nil }
+
+        it { is_expected.to eq("See ") }
+      end
+    end
+
+    context "when the space of the owner is gone" do
+      let(:attached_to) { create(:proposal, component: create(:proposal_component, participatory_space: process)) }
+
+      before do
+        attachment
+        process.delete
+      end
+
+      it { is_expected.to eq("See ") }
+    end
+  end
+
   context "with several blobs in one text" do
     subject(:rendered) do
       Decidim::ContentRenderers::BlobRenderer.new("#{own.to_global_id} #{other.to_global_id} #{own.to_global_id}").render
