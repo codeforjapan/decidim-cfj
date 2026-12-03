@@ -1,5 +1,12 @@
 # Change Log
 
+## [1.22.5](https://github.com/codeforjapan/decidim-cfj/compare/v1.22.4...v1.22.5) (2026-12-03)
+
+
+### Bug Fixes
+
+* set SameSite=Lax on the session cookie ([#987](https://github.com/codeforjapan/decidim-cfj/issues/987)) ([491e06f](https://github.com/codeforjapan/decidim-cfj/commit/491e06fb995f432f42e59d006cbd9f6d0f46eaba))
+
 ## [1.22.4](https://github.com/codeforjapan/decidim-cfj/compare/v1.22.3...v1.22.4) (2026-12-01)
 
 
