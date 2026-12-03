@@ -11,7 +11,7 @@ namespace :decidim do
   namespace :cfj do
     desc "Copy images referenced from content of another organization and relink them (APPLY=1 to write)"
     task relink_blob_references: :environment do
-      Decidim::Cfj::BlobReferenceRelinker.new.run(apply: ENV["APPLY"] == "1")
+      abort "Some images failed. See the lines starting with \"failed\"." unless Decidim::Cfj::BlobReferenceRelinker.new.run(apply: ENV["APPLY"] == "1")
     end
   end
 end

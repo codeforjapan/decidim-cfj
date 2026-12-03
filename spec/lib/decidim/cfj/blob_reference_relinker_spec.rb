@@ -68,6 +68,11 @@ RSpec.describe Decidim::Cfj::BlobReferenceRelinker do
       expect(output.string).to include("relinked Decidim::ParticipatoryProcess##{process.id}.description blob=#{other_image.file.blob.id} -> blob=#{copy.file.blob.id} editor_image=#{copy.id}")
     end
 
+    it "reports no failure" do
+      expect(described_class.new(output:).run(apply: true)).to be(true)
+      expect(output.string).to include("failures=0")
+    end
+
     it "has nothing left to relink" do
       expect(described_class.new(output: StringIO.new).references).to be_empty
     end
@@ -78,9 +83,63 @@ RSpec.describe Decidim::Cfj::BlobReferenceRelinker do
       other_image && own_image
       allow(ActiveStorage::Blob).to receive(:create_and_upload!).and_raise(ActiveStorage::IntegrityError)
 
-      expect { relinker.run(apply: true) }.to raise_error(ActiveStorage::IntegrityError)
+      relinker.run(apply: true)
+
       expect(copies_in(organization)).to be_empty
       expect(stored_description).to eq(description)
+      expect(output.string).to include("failed blob=#{other_image.file.blob.id} organization=#{organization.id} (ActiveStorage::IntegrityError")
+    end
+  end
+
+  context "when the organization has no admin to own the copy" do
+    before do
+      other_image && own_image
+      Decidim::User.where(organization:).update_all(admin: false) # rubocop:disable Rails/SkipsModelValidations
+    end
+
+    it "leaves the content and no blob" do
+      expect { relinker.run(apply: true) }.not_to(change { [Decidim::EditorImage.count, ActiveStorage::Blob.count] })
+      expect(stored_description).to eq(description)
+      expect(output.string).to include("failed blob=#{other_image.file.blob.id} organization=#{organization.id} (ActiveRecord::RecordInvalid")
+    end
+
+    it "reports the failure" do
+      expect(relinker.run(apply: true)).to be(false)
+      expect(output.string).to include("failures=1")
+    end
+  end
+
+  context "when the file of an image is missing" do
+    let(:later_image) { create(:editor_image, organization: other_organization) }
+    let(:later_description) { %(<p><img src="#{later_image.file.blob.to_global_id}"></p>) }
+    let!(:later_process) { create(:participatory_process, organization:, description: { en: later_description }) }
+
+    before do
+      other_image.file.blob.service.delete(other_image.file.blob.key)
+      relinker.run(apply:)
+    end
+
+    context "without applying" do
+      let(:apply) { false }
+
+      it "logs the failure and checks the images that follow" do
+        expect(output.string).to include("failed blob=#{other_image.file.blob.id} organization=#{organization.id} (ActiveStorage::FileNotFoundError")
+        expect(output.string).to include("image blob=#{later_image.file.blob.id} organization=#{organization.id}")
+      end
+    end
+
+    context "when applying" do
+      let(:apply) { true }
+
+      it "logs the failure and leaves the content" do
+        expect(output.string).to include("failed blob=#{other_image.file.blob.id} organization=#{organization.id} (ActiveStorage::FileNotFoundError")
+        expect(stored_description).to eq(description)
+      end
+
+      it "relinks the references that follow" do
+        expect(later_process.reload.read_attribute(:description)["en"]).not_to eq(later_description)
+        expect(output.string).to include("relinked Decidim::ParticipatoryProcess##{later_process.id}.description blob=#{later_image.file.blob.id}")
+      end
     end
   end
 
