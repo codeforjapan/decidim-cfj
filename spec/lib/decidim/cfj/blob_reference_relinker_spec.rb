@@ -95,6 +95,19 @@ RSpec.describe Decidim::Cfj::BlobReferenceRelinker do
     end
   end
 
+  context "when the blob is the image of a variant of an editor image" do
+    let(:variant_blob) { other_image.file.blob.variant(resize_to_fit: [100, 100]).processed.image.blob }
+    let(:description) { %(<p><img src="#{variant_blob.to_global_id}"></p>) }
+
+    it "copies it as an editor image" do
+      relinker.run(apply: true)
+
+      copy = Decidim::EditorImage.where(organization:).sole
+      expect(copy.file.blob.download).to eq(variant_blob.download)
+      expect(stored_description).to eq(%(<p><img src="#{copy.file.blob.to_global_id}"></p>))
+    end
+  end
+
   context "when the image is an Awesome editor image" do
     let(:other_image) { create(:awesome_editor_image, organization: other_organization) }
 

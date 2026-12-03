@@ -115,6 +115,38 @@ RSpec.describe "BlobRenderer scope" do
     it { is_expected.to include("/rails/active_storage/representations/") }
   end
 
+  context "with the image of a processed variant of an editor image" do
+    let(:blob) { create(:editor_image, organization: image_organization).file.blob.variant(resize_to_fit: [100, 100]).processed.image.blob }
+
+    context "when the editor image belongs to the current organization" do
+      let(:image_organization) { organization }
+
+      it { is_expected.to include("/rails/active_storage/") }
+    end
+
+    context "when the editor image belongs to another organization" do
+      let(:image_organization) { other_organization }
+
+      it { is_expected.to eq("See ") }
+    end
+  end
+
+  context "with a variation whose variant is processed" do
+    subject(:rendered) { Decidim::ContentRenderers::BlobRenderer.new(saved).render }
+
+    let(:blob) { create(:editor_image, organization:).file.blob }
+    let(:variation) { { resize_to_fit: [100, 100] } }
+    let(:content) { %(<img src="#{blob.to_global_id}/#{Base64.strict_encode64(variation.to_json)}">) }
+    let(:saved) { Decidim::ContentParsers::BlobParser.new(Decidim::ContentRenderers::BlobRenderer.new(content).render, {}).rewrite }
+
+    before { blob.variant(variation).processed }
+
+    it "is still shown after the rendered content is saved" do
+      expect(saved).not_to include(blob.to_global_id.to_s)
+      expect(rendered).to include("/rails/active_storage/")
+    end
+  end
+
   context "with an Awesome editor image" do
     let(:blob) { create(:awesome_editor_image, organization: image_organization).file.blob }
 

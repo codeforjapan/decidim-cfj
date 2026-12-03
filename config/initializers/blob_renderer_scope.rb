@@ -24,9 +24,15 @@ module DecidimCfjBlobRendererScope
   def self.record_for(blob, organization)
     return unless blob.is_a?(ActiveStorage::Blob)
 
-    blob.attachments.where(record_type: ALLOWED_RECORD_TYPES).includes(:record).filter_map(&:record).find do |record|
+    source_of(blob).attachments.where(record_type: ALLOWED_RECORD_TYPES).includes(:record).filter_map(&:record).find do |record|
       shown_in?(record, organization)
     end
+  end
+
+  # The image of a variant is shown as the blob it was made from. Saving
+  # content rendered with a processed variant stores the image of the variant.
+  def self.source_of(blob)
+    blob.attachments.find_by(record_type: "ActiveStorage::VariantRecord")&.record&.blob || blob
   end
 
   # A record whose owner cannot be resolved is not shown.

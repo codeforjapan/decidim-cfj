@@ -28,7 +28,9 @@ module Decidim
 
       def run(apply: false)
         log "mode=#{apply ? "apply" : "dry-run"} references=#{references.size}"
-        skipped, relinkable = references.partition { |ref| ref.blob.attachments.where(record_type: EDITOR_IMAGE_TYPES).none? }
+        skipped, relinkable = references.partition do |ref|
+          DecidimCfjBlobRendererScope.source_of(ref.blob).attachments.where(record_type: EDITOR_IMAGE_TYPES).none?
+        end
         skipped.each { |ref| log "skipped #{describe(ref)} (not an editor image)" }
         relinkable.group_by { |ref| [ref.blob, ref.organization] }.each do |(blob, organization), refs|
           refs.each { |ref| log "reference #{describe(ref)} organization=#{organization.id}" }
