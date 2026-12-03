@@ -1,5 +1,13 @@
 # Change Log
 
+## [1.22.6](https://github.com/codeforjapan/decidim-cfj/compare/v1.22.5...v1.22.6) (2026-12-03)
+
+
+### Bug Fixes
+
+* オープンデータのダウンロードで同名の添付のうち最新のものを返す ([#1008](https://github.com/codeforjapan/decidim-cfj/issues/1008)) ([5b5ae51](https://github.com/codeforjapan/decidim-cfj/commit/5b5ae51040d9e941e998545eef0ee20a40de13d7))
+* 見つからない packs はキャッシュさせない 404 をその場で返す ([#1009](https://github.com/codeforjapan/decidim-cfj/issues/1009)) ([7f1b602](https://github.com/codeforjapan/decidim-cfj/commit/7f1b6024e47564028f5d0454e72d7cb9f905bda7))
+
 ## [1.22.5](https://github.com/codeforjapan/decidim-cfj/compare/v1.22.4...v1.22.5) (2026-12-03)
 
 
