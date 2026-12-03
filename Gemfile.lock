@@ -17,7 +17,7 @@ GIT
 
 GIT
   remote: https://github.com/codeforjapan/decidim-module-decidim_awesome.git
-  revision: d6af86374ac2ea5472dc10a1491dbc37920b8f6c
+  revision: 741e963b79008db4f0966a8d5a4239cec0cdfa6c
   branch: release/0.32-stable
   specs:
     decidim-decidim_awesome (0.15.0)
