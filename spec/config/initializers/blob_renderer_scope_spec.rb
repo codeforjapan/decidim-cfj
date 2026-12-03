@@ -2,6 +2,7 @@
 
 require "rails_helper"
 require "decidim/decidim_awesome/test/factories"
+require "decidim/forms/test/factories"
 
 RSpec.describe "BlobRenderer scope" do
   subject(:rendered) { Decidim::ContentRenderers::BlobRenderer.new("See #{blob.to_global_id}").render }
@@ -171,6 +172,73 @@ RSpec.describe "BlobRenderer scope" do
     end
 
     it { is_expected.to include("/private_downloads/") }
+  end
+
+  context "with an attachment that does not belong to a space" do
+    let(:process) { create(:participatory_process, organization:) }
+    let(:response) { create(:response, questionnaire: create(:questionnaire, questionnaire_for: process)) }
+    let(:blob) do
+      Decidim::Attachment.create!(attached_to: response, title: { en: "Doc" }, description: { en: "Doc" }, file: pdf, content_type: "application/pdf").file.blob
+    end
+
+    it { is_expected.to eq("See ") }
+
+    context "without a current organization" do
+      let(:current_organization) { nil }
+
+      it { is_expected.to eq("See ") }
+    end
+  end
+
+  context "with an attachment of a resource in the trash" do
+    let(:process) { create(:participatory_process, organization:) }
+    let(:component) { create(:proposal_component, participatory_space: process) }
+    let(:blob) do
+      Decidim::Attachment.create!(attached_to: create(:proposal, component:), title: { en: "Doc" }, description: { en: "Doc" }, file: pdf, content_type: "application/pdf").file.blob
+    end
+
+    before do
+      blob
+      allow(Rails.logger).to receive(:warn)
+    end
+
+    context "when the component is in the trash" do
+      before { component.destroy! }
+
+      it "renders as missing without a warning" do
+        expect(rendered).to eq("See ")
+        expect(Rails.logger).not_to have_received(:warn)
+      end
+    end
+
+    context "when the space is in the trash" do
+      before { process.destroy! }
+
+      it "renders as missing without a warning" do
+        expect(rendered).to eq("See ")
+        expect(Rails.logger).not_to have_received(:warn)
+      end
+    end
+  end
+
+  context "with a link to an attachment of the process being edited" do
+    subject(:form) do
+      Decidim::ParticipatoryProcesses::Admin::ParticipatoryProcessForm.from_model(process).with_context(current_organization: organization, process_id: process.id)
+    end
+
+    let(:process) { create(:participatory_process, :unpublished, organization:) }
+    let(:blob) do
+      Decidim::Attachment.create!(attached_to: process, title: { en: "Doc" }, description: { en: "Doc" }, file: pdf, content_type: "application/pdf").file.blob
+    end
+    let(:description) { %(<p><a href="#{blob.to_global_id}">document</a></p>) }
+
+    before { process.update!(description: { en: description }) }
+
+    it "keeps the link when the form is saved" do
+      Decidim::ParticipatoryProcesses::Admin::UpdateParticipatoryProcess.call(form, process)
+
+      expect(process.reload.read_attribute(:description)["en"]).to eq(description)
+    end
   end
 
   context "with an attachment whose owner cannot be resolved" do

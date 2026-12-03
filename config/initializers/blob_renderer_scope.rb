@@ -37,11 +37,22 @@ module DecidimCfjBlobRendererScope
 
   # A record whose owner cannot be resolved is not shown.
   def self.shown_in?(record, organization)
+    return false if record.is_a?(Decidim::Attachment) && space_of(record.attached_to).nil?
+
     owner = record.organization
     owner.present? && (organization.nil? || owner == organization)
   rescue NameError, ActiveRecord::RecordNotFound => e
     Rails.logger.warn("[blob_renderer_scope] #{record.class.name}##{record.id} is not shown (#{e.class})")
     false
+  end
+
+  # The participatory space an attachment belongs to, directly or through a
+  # component. An attachment without one, such as a file of a response to a
+  # questionnaire, is not shown.
+  def self.space_of(resource)
+    return resource if resource.is_a?(Decidim::Participable)
+
+    resource.try(:component)&.participatory_space
   end
 
   protected
