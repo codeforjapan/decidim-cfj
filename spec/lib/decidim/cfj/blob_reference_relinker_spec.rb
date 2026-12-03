@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "rails_helper"
+require "rake"
 require "decidim/forms/test/factories"
 require "decidim/comments/test/factories"
 require "decidim/decidim_awesome/test/factories"
@@ -144,7 +145,8 @@ RSpec.describe Decidim::Cfj::BlobReferenceRelinker do
     end
 
     it "finds comments when the rake tasks are loaded" do
-      Rails.application.load_tasks
+      # 二重に読み込むと、同じタスクが 2 回動くようになる
+      Rails.application.load_tasks unless Rake::Task.task_defined?("decidim:cfj:relink_blob_references")
       comment = create(:comment, commentable: create(:dummy_resource, component: create(:dummy_component, participatory_space: process)), body: { en: html })
 
       expect(relinker.references.map(&:record)).to eq([comment])
