@@ -1,11 +1,15 @@
 # frozen_string_literal: true
 
 require "rails_helper"
+require "decidim/forms/test/factories"
+require "decidim/comments/test/factories"
+require "decidim/decidim_awesome/test/factories"
 require_relative "../../../../lib/decidim/cfj/blob_reference_relinker"
 
 RSpec.describe Decidim::Cfj::BlobReferenceRelinker do
-  subject(:relinker) { described_class.new(output: StringIO.new) }
+  subject(:relinker) { described_class.new(output:) }
 
+  let(:output) { StringIO.new }
   let(:organization) { create(:organization) }
   let(:other_organization) { create(:organization) }
   let!(:admin) { create(:user, :admin, :confirmed, organization:) }
@@ -21,13 +25,18 @@ RSpec.describe Decidim::Cfj::BlobReferenceRelinker do
     process.reload.read_attribute(:description)["en"]
   end
 
+  def copies_in(org)
+    Decidim::EditorImage.where(organization: org).where.not(id: own_image.id)
+  end
+
   it "finds only the reference that is not shown in the organization" do
     expect(relinker.references.map { |ref| [ref.record, ref.column, ref.blob] }).to eq([[process, "description", other_image.file.blob]])
   end
 
   context "without applying" do
     it "changes nothing" do
-      expect { relinker.run }.not_to change(Decidim::EditorImage, :count)
+      other_image && own_image
+      expect { relinker.run }.not_to(change { [Decidim::EditorImage.count, ActiveStorage::Blob.count, ActiveStorage::Attachment.count] })
       expect(stored_description).to eq(description)
     end
   end
@@ -35,7 +44,7 @@ RSpec.describe Decidim::Cfj::BlobReferenceRelinker do
   context "when applying" do
     before { relinker.run(apply: true) }
 
-    let(:copy) { Decidim::EditorImage.where(organization:).where.not(id: own_image.id).sole }
+    let(:copy) { copies_in(organization).sole }
 
     it "copies the image into the organization" do
       expect(copy.author).to eq(admin)
@@ -50,7 +59,12 @@ RSpec.describe Decidim::Cfj::BlobReferenceRelinker do
     end
 
     it "leaves the original image" do
-      expect(other_image.reload.file.blob).to be_persisted
+      expect(other_image.reload.file).to be_attached
+      expect(other_image.file.blob.download).to be_present
+    end
+
+    it "logs the new image" do
+      expect(output.string).to include("relinked Decidim::ParticipatoryProcess##{process.id}.description blob=#{other_image.file.blob.id} -> blob=#{copy.file.blob.id} editor_image=#{copy.id}")
     end
 
     it "has nothing left to relink" do
@@ -58,14 +72,48 @@ RSpec.describe Decidim::Cfj::BlobReferenceRelinker do
     end
   end
 
+  context "when the upload fails" do
+    it "leaves the content and creates no image" do
+      other_image && own_image
+      allow(ActiveStorage::Blob).to receive(:create_and_upload!).and_raise(ActiveStorage::IntegrityError)
+
+      expect { relinker.run(apply: true) }.to raise_error(ActiveStorage::IntegrityError)
+      expect(copies_in(organization)).to be_empty
+      expect(stored_description).to eq(description)
+    end
+  end
+
   context "when the blob is not an editor image" do
-    let(:other_image) { create(:editor_image, organization: other_organization) }
     let(:private_blob) { ActiveStorage::Blob.create_and_upload!(io: StringIO.new("secret"), filename: "export.zip") }
     let(:description) { %(<p><img src="#{private_blob.to_global_id}"></p>) }
 
     it "does not copy it" do
       expect { relinker.run(apply: true) }.not_to change(Decidim::EditorImage, :count)
       expect(stored_description).to eq(description)
+      expect(output.string).to include("skipped Decidim::ParticipatoryProcess##{process.id}.description blob=#{private_blob.id}")
+    end
+  end
+
+  context "when the image is an Awesome editor image" do
+    let(:other_image) { create(:awesome_editor_image, organization: other_organization) }
+
+    it "copies it as an editor image" do
+      relinker.run(apply: true)
+
+      expect(stored_description).to include(copies_in(organization).sole.file.blob.to_global_id.to_s)
+    end
+  end
+
+  context "when two organizations use the same image" do
+    let(:third_organization) { create(:organization) }
+    let!(:third_admin) { create(:user, :admin, :confirmed, organization: third_organization) }
+    let!(:third_process) { create(:participatory_process, organization: third_organization, description: { en: %(<img src="#{other_image.file.blob.to_global_id}">) }) }
+
+    it "copies it into each organization" do
+      relinker.run(apply: true)
+
+      expect(stored_description).to include(copies_in(organization).sole.file.blob.to_global_id.to_s)
+      expect(third_process.reload.description["en"]).to include(copies_in(third_organization).sole.file.blob.to_global_id.to_s)
     end
   end
 
@@ -76,6 +124,38 @@ RSpec.describe Decidim::Cfj::BlobReferenceRelinker do
       relinker.run(apply: true)
 
       expect(stored_description).to include("ActiveStorage::Blob/#{other_image.file.blob.id}9999")
+    end
+  end
+
+  context "when the content is in records without an organization of their own" do
+    let(:description) { "" }
+    let(:html) { %(<img src="#{other_image.file.blob.to_global_id}">) }
+
+    it "finds the organization itself" do
+      organization.update_columns(description: { en: html }) # rubocop:disable Rails/SkipsModelValidations
+
+      expect(relinker.references.map(&:record)).to eq([organization])
+    end
+
+    it "finds a questionnaire through what it belongs to" do
+      questionnaire = create(:questionnaire, questionnaire_for: process, description: { en: html })
+
+      expect(relinker.references.map { |ref| [ref.record, ref.organization] }).to eq([[questionnaire, organization]])
+    end
+
+    it "finds comments when the rake tasks are loaded" do
+      Rails.application.load_tasks
+      comment = create(:comment, commentable: create(:dummy_resource, component: create(:dummy_component, participatory_space: process)), body: { en: html })
+
+      expect(relinker.references.map(&:record)).to eq([comment])
+    end
+
+    it "logs a record whose organization cannot be found" do
+      process.update_columns(description: { en: html }) # rubocop:disable Rails/SkipsModelValidations
+      allow_any_instance_of(Decidim::ParticipatoryProcess).to receive(:organization).and_raise(ActiveRecord::RecordNotFound) # rubocop:disable RSpec/AnyInstance
+
+      expect(relinker.references).to be_empty
+      expect(output.string).to include("unresolved Decidim::ParticipatoryProcess##{process.id}.description (ActiveRecord::RecordNotFound)")
     end
   end
 end

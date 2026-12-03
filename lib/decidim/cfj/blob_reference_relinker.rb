@@ -9,6 +9,10 @@ module Decidim
       SKIPPED_TABLES = %w(versions decidim_action_logs decidim_notifications decidim_awesome_paper_trail_versions).freeze
       COLUMN_TYPES = [:text, :string, :jsonb, :json].freeze
       EDITOR_IMAGE_TYPES = %w(Decidim::EditorImage Decidim::DecidimAwesome::EditorImage).freeze
+      # BlobRenderer が URL にする形と同じ
+      GID_PATTERN = %r{gid://[\w-]+/ActiveStorage::Blob/(\d+)}
+      # 組織を持たないレコードから、組織を持つレコードへたどる
+      OWNER_METHODS = [:participatory_space, :component, :questionnaire_for, :questionnaire, :meeting, :agenda, :result, :root_commentable].freeze
 
       Reference = Struct.new(:record, :column, :blob, :organization)
 
@@ -25,16 +29,10 @@ module Decidim
       def run(apply: false)
         log "mode=#{apply ? "apply" : "dry-run"} references=#{references.size}"
         skipped, relinkable = references.partition { |ref| ref.blob.attachments.where(record_type: EDITOR_IMAGE_TYPES).none? }
-        skipped.each { |ref| log "skipped #{ref.record.class.name}##{ref.record.id}.#{ref.column} blob=#{ref.blob.id} (not an editor image)" }
+        skipped.each { |ref| log "skipped #{describe(ref)} (not an editor image)" }
         relinkable.group_by { |ref| [ref.blob, ref.organization] }.each do |(blob, organization), refs|
-          image = build_image(blob, organization)
-          log "image blob=#{blob.id} organization=#{organization.id} author=#{image.author&.id} valid=#{image.valid?} #{image.errors.full_messages.join("; ")}"
-          next unless apply
-
-          ActiveRecord::Base.transaction do
-            image.save!
-            refs.each { |ref| relink(ref, image.file.blob) }
-          end
+          refs.each { |ref| log "reference #{describe(ref)} organization=#{organization.id}" }
+          apply ? relink_all(blob, organization, refs) : check(blob, organization)
         end
       end
 
@@ -44,13 +42,17 @@ module Decidim
         @output.puts(message)
       end
 
+      def describe(ref)
+        "#{ref.record.class.name}##{ref.record.id}.#{ref.column} blob=#{ref.blob.id}"
+      end
+
       def models
         Rails.application.eager_load!
         ActiveRecord::Base.descendants
                           .reject(&:abstract_class?)
-                          .select { |model| model.table_exists? && SKIPPED_TABLES.exclude?(model.table_name) }
+                          .select { |model| model == model.base_class && model.table_exists? && SKIPPED_TABLES.exclude?(model.table_name) }
                           .group_by(&:table_name)
-                          .map { |_, same_table| same_table.min_by { |model| model.ancestors.size } }
+                          .map { |_, same_table| same_table.min_by { |model| [model.name.to_s.start_with?("Decidim::") ? 0 : 1, model.ancestors.size] } }
       end
 
       def columns(model)
@@ -59,12 +61,21 @@ module Decidim
 
       def references_in(model, column)
         quoted = model.connection.quote_column_name(column)
-        model.unscoped.where("#{quoted}::text ~ 'ActiveStorage::Blob/[0-9]'").find_each.flat_map do |record|
-          organization = organization_of(record)
+        model.unscoped.where("#{quoted}::text ~ 'gid://[A-Za-z0-9_-]+/ActiveStorage::Blob/[0-9]'").find_each.flat_map do |record|
+          organization = begin
+            organization_of(record)
+          rescue StandardError => e
+            log "unresolved #{model.name}##{record.id}.#{column} (#{e.class})"
+            next []
+          end
+          if organization.nil?
+            log "unresolved #{model.name}##{record.id}.#{column} (organization not found)"
+            next []
+          end
+
           blob_ids(record.read_attribute_before_type_cast(column)).filter_map do |blob_id|
             blob = ActiveStorage::Blob.find_by(id: blob_id)
-            next if blob.nil? || organization.nil?
-            next if DecidimCfjBlobRendererScope.record_for(blob, organization)
+            next if blob.nil? || DecidimCfjBlobRendererScope.record_for(blob, organization)
 
             Reference.new(record, column, blob, organization)
           end
@@ -72,32 +83,63 @@ module Decidim
       end
 
       def blob_ids(value)
-        value.to_s.scan(%r{ActiveStorage::Blob/(\d+)}).flatten.map(&:to_i).uniq
+        value.to_s.scan(GID_PATTERN).flatten.map(&:to_i).uniq
       end
 
-      def organization_of(record)
-        record.try(:organization) || record.try(:participatory_space).try(:organization) || record.try(:component).try(:organization)
-      end
+      def organization_of(record, depth = 0)
+        return record if record.is_a?(Decidim::Organization)
+        return if record.nil? || depth > 3
 
-      def build_image(blob, organization)
-        author = Decidim::User.where(organization:, admin: true).order(:id).first
-        Decidim::EditorImage.new(organization:, author:).tap do |image|
-          image.file.attach(io: StringIO.new(blob.download), filename: blob.filename.to_s, content_type: blob.content_type)
+        organization = record.try(:organization)
+        return organization if organization.is_a?(Decidim::Organization)
+
+        OWNER_METHODS.each do |method|
+          owner = record.try(method)
+          next if owner.nil? || owner == record
+
+          organization = organization_of(owner, depth + 1)
+          return organization if organization
         end
+        nil
+      end
+
+      def author_for(organization)
+        Decidim::User.where(organization:, admin: true, deleted_at: nil, blocked: false).order(:id).first
+      end
+
+      def check(blob, organization)
+        image = Decidim::EditorImage.new(organization:, author: author_for(organization))
+        image.file.attach(io: StringIO.new(blob.download), filename: blob.filename.to_s, content_type: blob.content_type)
+        log "image blob=#{blob.id} organization=#{organization.id} author=#{image.author&.id} valid=#{image.valid?} #{image.errors.full_messages.join("; ")}"
+      end
+
+      # ファイルを先にアップロードしてから、画像と本文をまとめて書き込む。
+      # 失敗したときに残るのは、どこからも参照されない blob だけになる。
+      def relink_all(blob, organization, refs)
+        new_blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new(blob.download), filename: blob.filename.to_s, content_type: blob.content_type)
+        image = nil
+        ActiveRecord::Base.transaction do
+          image = Decidim::EditorImage.create!(organization:, author: author_for(organization), file: new_blob)
+          refs.each { |ref| relink(ref, new_blob) }
+        end
+        refs.each { |ref| log "relinked #{describe(ref)} -> blob=#{new_blob.id} editor_image=#{image.id}" }
       end
 
       def relink(ref, new_blob)
-        pattern = %r{gid://[^/"'\s<>]+/ActiveStorage::Blob/#{ref.blob.id}(?!\d)}
-        new_gid = new_blob.to_global_id.to_s
-        value = replace_in(ref.record.read_attribute(ref.column)) { |text| text.gsub(pattern, new_gid) }
+        record = ref.record.class.unscoped.lock.find(ref.record.id)
+        pattern = %r{gid://[\w-]+/ActiveStorage::Blob/#{ref.blob.id}(?!\d)}
+        before = record.read_attribute(ref.column)
+        after = replace_in(before) { |text| text.gsub(pattern, new_blob.to_global_id.to_s) }
+        raise "nothing to relink in #{describe(ref)}" if after == before
+
         # 更新日時・変更履歴・通知を動かさない
-        ref.record.update_columns(ref.column => value) # rubocop:disable Rails/SkipsModelValidations
-        log "relinked #{ref.record.class.name}##{ref.record.id}.#{ref.column} blob=#{ref.blob.id} -> #{new_blob.id}"
+        record.update_columns(ref.column => after) # rubocop:disable Rails/SkipsModelValidations
       end
 
       def replace_in(value, &)
         case value
         when Hash then value.transform_values { |inner| replace_in(inner, &) }
+        when Array then value.map { |inner| replace_in(inner, &) }
         when String then yield(value)
         else value
         end
