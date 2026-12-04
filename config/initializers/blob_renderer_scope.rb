@@ -1,10 +1,13 @@
 # frozen_string_literal: true
 
 # Renders a blob GlobalID in content only for editor images and attachments,
-# of the current organization during a request. Other blobs render as missing.
+# of the current organization during a request. Other blobs keep the GlobalID
+# as it is, so that saving the form does not drop the reference.
 # An attachment of a private space links to its private download.
 module DecidimCfjBlobRendererScope
   ALLOWED_RECORD_TYPES = %w(Decidim::EditorImage Decidim::DecidimAwesome::EditorImage Decidim::Attachment).freeze
+
+  class Hidden < StandardError; end
 
   class Current < ActiveSupport::CurrentAttributes
     attribute :organization
@@ -62,10 +65,18 @@ module DecidimCfjBlobRendererScope
     key = blob.try(:id)
     @cfj_blob_records[key] = DecidimCfjBlobRendererScope.record_for(blob, Current.organization) unless @cfj_blob_records.has_key?(key)
     record = @cfj_blob_records[key]
-    raise ActiveRecord::RecordNotFound unless record
+    raise Hidden unless record
     return record.url if record.is_a?(Decidim::Attachment) && record.private_download_required?
 
     super
+  end
+
+  private
+
+  def replace_match(match, context, on_missing:)
+    super
+  rescue Hidden
+    match
   end
 end
 

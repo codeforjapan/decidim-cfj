@@ -149,6 +149,19 @@ describe "Editor resource link override" do
     end
   end
 
+  describe "blob の gid" do
+    let(:blob) { create(:editor_image).file.blob }
+    let(:html) { %(<img src="#{blob.to_global_id}">) }
+
+    # BlobRenderer が表示しないと判断した blob の gid は、ここでも URL にしない
+    it "URL に戻さない" do
+      allow(GlobalID::Locator).to receive(:locate).and_call_original
+
+      expect(rewrite).to eq(html)
+      expect(GlobalID::Locator).not_to have_received(:locate)
+    end
+  end
+
   describe "属性値の一部に含まれる gid" do
     let(:html) { %(<a href="mailto:?body=#{proposal_gid}">x</a>) }
 

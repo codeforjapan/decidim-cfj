@@ -5,7 +5,9 @@ require "decidim/decidim_awesome/test/factories"
 require "decidim/forms/test/factories"
 
 RSpec.describe "BlobRenderer scope" do
-  subject(:rendered) { Decidim::ContentRenderers::BlobRenderer.new("See #{blob.to_global_id}").render }
+  subject(:rendered) { Decidim::ContentRenderers::BlobRenderer.new(source).render }
+
+  let(:source) { "See #{blob.to_global_id}" }
 
   let(:organization) { create(:organization) }
   let(:other_organization) { create(:organization) }
@@ -54,13 +56,13 @@ RSpec.describe "BlobRenderer scope" do
   context "with an editor image of another organization" do
     let(:blob) { editor_image_blob(other_organization) }
 
-    it { is_expected.to eq("See ") }
+    it { is_expected.to eq(source) }
   end
 
   context "with an attachment of another organization" do
     let(:blob) { attachment_blob(other_organization) }
 
-    it { is_expected.to eq("See ") }
+    it { is_expected.to eq(source) }
   end
 
   context "with an attachment of a restricted space of the current organization" do
@@ -75,22 +77,19 @@ RSpec.describe "BlobRenderer scope" do
   context "with a verification attachment" do
     let(:blob) { verification_attachment_blob(organization) }
 
-    it { is_expected.to eq("See ") }
+    it { is_expected.to eq(source) }
   end
 
   context "with a variation of an editor image of another organization" do
-    subject(:rendered) do
-      variation = Base64.strict_encode64({ resize_to_fit: [100, 100] }.to_json)
-      Decidim::ContentRenderers::BlobRenderer.new("See #{blob.to_global_id}/#{variation}").render
-    end
+    let(:source) { "See #{blob.to_global_id}/#{Base64.strict_encode64({ resize_to_fit: [100, 100] }.to_json)}" }
 
     let(:blob) { editor_image_blob(other_organization) }
 
-    it { is_expected.to eq("See ") }
+    it { is_expected.to eq(source) }
   end
 
   context "with the GID in an attribute" do
-    subject(:rendered) { Decidim::ContentRenderers::BlobRenderer.new(%(<img src="#{blob.to_global_id}">)).render }
+    let(:source) { %(<img src="#{blob.to_global_id}">) }
 
     context "when the blob is an editor image of the current organization" do
       let(:blob) { editor_image_blob(organization) }
@@ -101,15 +100,12 @@ RSpec.describe "BlobRenderer scope" do
     context "when the blob is an editor image of another organization" do
       let(:blob) { editor_image_blob(other_organization) }
 
-      it { is_expected.not_to include("/rails/active_storage/") }
+      it { is_expected.to eq(source) }
     end
   end
 
   context "with a variation of an editor image of the current organization" do
-    subject(:rendered) do
-      variation = Base64.strict_encode64({ resize_to_fit: [100, 100] }.to_json)
-      Decidim::ContentRenderers::BlobRenderer.new("See #{blob.to_global_id}/#{variation}").render
-    end
+    let(:source) { "See #{blob.to_global_id}/#{Base64.strict_encode64({ resize_to_fit: [100, 100] }.to_json)}" }
 
     let(:blob) { editor_image_blob(organization) }
 
@@ -128,7 +124,7 @@ RSpec.describe "BlobRenderer scope" do
     context "when the editor image belongs to another organization" do
       let(:image_organization) { other_organization }
 
-      it { is_expected.to eq("See ") }
+      it { is_expected.to eq(source) }
     end
   end
 
@@ -160,7 +156,7 @@ RSpec.describe "BlobRenderer scope" do
     context "when it belongs to another organization" do
       let(:image_organization) { other_organization }
 
-      it { is_expected.to eq("See ") }
+      it { is_expected.to eq(source) }
     end
   end
 
@@ -181,12 +177,12 @@ RSpec.describe "BlobRenderer scope" do
       Decidim::Attachment.create!(attached_to: response, title: { en: "Doc" }, description: { en: "Doc" }, file: pdf, content_type: "application/pdf").file.blob
     end
 
-    it { is_expected.to eq("See ") }
+    it { is_expected.to eq(source) }
 
     context "without a current organization" do
       let(:current_organization) { nil }
 
-      it { is_expected.to eq("See ") }
+      it { is_expected.to eq(source) }
     end
   end
 
@@ -205,8 +201,8 @@ RSpec.describe "BlobRenderer scope" do
     context "when the component is in the trash" do
       before { component.destroy! }
 
-      it "renders as missing without a warning" do
-        expect(rendered).to eq("See ")
+      it "keeps the GlobalID without a warning" do
+        expect(rendered).to eq(source)
         expect(Rails.logger).not_to have_received(:warn)
       end
     end
@@ -214,8 +210,8 @@ RSpec.describe "BlobRenderer scope" do
     context "when the space is in the trash" do
       before { process.destroy! }
 
-      it "renders as missing without a warning" do
-        expect(rendered).to eq("See ")
+      it "keeps the GlobalID without a warning" do
+        expect(rendered).to eq(source)
         expect(Rails.logger).not_to have_received(:warn)
       end
     end
@@ -241,6 +237,30 @@ RSpec.describe "BlobRenderer scope" do
     end
   end
 
+  context "with an image of another organization in the process being edited" do
+    subject(:form) do
+      Decidim::ParticipatoryProcesses::Admin::ParticipatoryProcessForm.from_model(process).with_context(current_organization: organization, process_id: process.id)
+    end
+
+    let(:process) { create(:participatory_process, :unpublished, organization:) }
+    let(:blob) { editor_image_blob(other_organization) }
+    let(:variation) { Base64.strict_encode64({ resize_to_fit: [100, 100] }.to_json) }
+    let(:description) { %(<p><img src="#{blob.to_global_id}" alt="one"></p><p><img src="#{blob.to_global_id}/#{variation}" alt="two"></p>) }
+
+    before { process.update!(description: { en: description }) }
+
+    it "passes the GlobalID to the editor without a URL" do
+      expect(form.description["en"]).to include(%(src="#{blob.to_global_id}"), %(src="#{blob.to_global_id}/#{variation}"))
+      expect(form.description["en"]).not_to include("/rails/active_storage/")
+    end
+
+    it "keeps the reference when the form is saved" do
+      Decidim::ParticipatoryProcesses::Admin::UpdateParticipatoryProcess.call(form, process)
+
+      expect(process.reload.read_attribute(:description)["en"]).to eq(description)
+    end
+  end
+
   context "with an attachment whose owner cannot be resolved" do
     let(:process) { create(:participatory_process, organization:) }
     let(:attachment) do
@@ -256,7 +276,7 @@ RSpec.describe "BlobRenderer scope" do
         allow(Rails.logger).to receive(:warn)
       end
 
-      it { is_expected.to eq("See ") }
+      it { is_expected.to eq(source) }
 
       it "logs the record" do
         rendered
@@ -266,7 +286,7 @@ RSpec.describe "BlobRenderer scope" do
       context "without a current organization" do
         let(:current_organization) { nil }
 
-        it { is_expected.to eq("See ") }
+        it { is_expected.to eq(source) }
       end
     end
 
@@ -278,12 +298,12 @@ RSpec.describe "BlobRenderer scope" do
         attached_to.delete
       end
 
-      it { is_expected.to eq("See ") }
+      it { is_expected.to eq(source) }
 
       context "without a current organization" do
         let(:current_organization) { nil }
 
-        it { is_expected.to eq("See ") }
+        it { is_expected.to eq(source) }
       end
     end
 
@@ -295,7 +315,7 @@ RSpec.describe "BlobRenderer scope" do
         process.delete
       end
 
-      it { is_expected.to eq("See ") }
+      it { is_expected.to eq(source) }
     end
   end
 
@@ -309,14 +329,20 @@ RSpec.describe "BlobRenderer scope" do
 
     it "renders each blob by its own record" do
       expect(rendered.scan("/rails/active_storage/").size).to eq(2)
-      expect(rendered).not_to include("gid://")
+      expect(rendered).to include(other.to_global_id.to_s)
     end
+  end
+
+  context "with a blob that does not exist" do
+    let(:source) { "See gid://decidim-app/ActiveStorage::Blob/0" }
+
+    it { is_expected.to eq("See ") }
   end
 
   context "with a blob that is not attached" do
     let(:blob) { ActiveStorage::Blob.create_and_upload!(io: StringIO.new("data"), filename: "data.txt") }
 
-    it { is_expected.to eq("See ") }
+    it { is_expected.to eq(source) }
   end
 
   context "without a current organization" do
@@ -331,7 +357,7 @@ RSpec.describe "BlobRenderer scope" do
     context "with a verification attachment" do
       let(:blob) { verification_attachment_blob(organization) }
 
-      it { is_expected.to eq("See ") }
+      it { is_expected.to eq(source) }
     end
 
     context "with an attachment of a restricted space" do
