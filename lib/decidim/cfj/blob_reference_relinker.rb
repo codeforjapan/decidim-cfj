@@ -28,12 +28,20 @@ module Decidim
 
       def run(apply: false)
         log "mode=#{apply ? "apply" : "dry-run"} references=#{references.size}"
-        skipped, relinkable = references.partition { |ref| ref.blob.attachments.where(record_type: EDITOR_IMAGE_TYPES).none? }
+        skipped, relinkable = references.partition do |ref|
+          DecidimCfjBlobRendererScope.source_of(ref.blob).attachments.where(record_type: EDITOR_IMAGE_TYPES).none?
+        end
         skipped.each { |ref| log "skipped #{describe(ref)} (not an editor image)" }
+        failures = 0
         relinkable.group_by { |ref| [ref.blob, ref.organization] }.each do |(blob, organization), refs|
           refs.each { |ref| log "reference #{describe(ref)} organization=#{organization.id}" }
           apply ? relink_all(blob, organization, refs) : check(blob, organization)
+        rescue StandardError => e
+          failures += 1
+          log "failed blob=#{blob.id} organization=#{organization.id} (#{e.class}: #{e.message})"
         end
+        log "failures=#{failures}"
+        failures.zero?
       end
 
       private
@@ -114,13 +122,20 @@ module Decidim
       end
 
       # ファイルを先にアップロードしてから、画像と本文をまとめて書き込む。
-      # 失敗したときに残るのは、どこからも参照されない blob だけになる。
+      # 書き込みに失敗したときは、アップロードした blob を削除する。
       def relink_all(blob, organization, refs)
-        new_blob = ActiveStorage::Blob.create_and_upload!(io: StringIO.new(blob.download), filename: blob.filename.to_s, content_type: blob.content_type)
-        image = nil
-        ActiveRecord::Base.transaction do
-          image = Decidim::EditorImage.create!(organization:, author: author_for(organization), file: new_blob)
-          refs.each { |ref| relink(ref, new_blob) }
+        new_blob = ActiveRecord::Base.transaction do
+          ActiveStorage::Blob.create_and_upload!(io: StringIO.new(blob.download), filename: blob.filename.to_s, content_type: blob.content_type)
+        end
+        image = begin
+          ActiveRecord::Base.transaction do
+            Decidim::EditorImage.create!(organization:, author: author_for(organization), file: new_blob).tap do
+              refs.each { |ref| relink(ref, new_blob) }
+            end
+          end
+        rescue StandardError
+          new_blob.purge
+          raise
         end
         refs.each { |ref| log "relinked #{describe(ref)} -> blob=#{new_blob.id} editor_image=#{image.id}" }
       end

@@ -2,6 +2,7 @@
 
 require "rails_helper"
 require "decidim/decidim_awesome/test/factories"
+require "decidim/forms/test/factories"
 
 RSpec.describe "BlobRenderer scope" do
   subject(:rendered) { Decidim::ContentRenderers::BlobRenderer.new("See #{blob.to_global_id}").render }
@@ -115,6 +116,38 @@ RSpec.describe "BlobRenderer scope" do
     it { is_expected.to include("/rails/active_storage/representations/") }
   end
 
+  context "with the image of a processed variant of an editor image" do
+    let(:blob) { create(:editor_image, organization: image_organization).file.blob.variant(resize_to_fit: [100, 100]).processed.image.blob }
+
+    context "when the editor image belongs to the current organization" do
+      let(:image_organization) { organization }
+
+      it { is_expected.to include("/rails/active_storage/") }
+    end
+
+    context "when the editor image belongs to another organization" do
+      let(:image_organization) { other_organization }
+
+      it { is_expected.to eq("See ") }
+    end
+  end
+
+  context "with a variation whose variant is processed" do
+    subject(:rendered) { Decidim::ContentRenderers::BlobRenderer.new(saved).render }
+
+    let(:blob) { create(:editor_image, organization:).file.blob }
+    let(:variation) { { resize_to_fit: [100, 100] } }
+    let(:content) { %(<img src="#{blob.to_global_id}/#{Base64.strict_encode64(variation.to_json)}">) }
+    let(:saved) { Decidim::ContentParsers::BlobParser.new(Decidim::ContentRenderers::BlobRenderer.new(content).render, {}).rewrite }
+
+    before { blob.variant(variation).processed }
+
+    it "is still shown after the rendered content is saved" do
+      expect(saved).not_to include(blob.to_global_id.to_s)
+      expect(rendered).to include("/rails/active_storage/")
+    end
+  end
+
   context "with an Awesome editor image" do
     let(:blob) { create(:awesome_editor_image, organization: image_organization).file.blob }
 
@@ -139,6 +172,131 @@ RSpec.describe "BlobRenderer scope" do
     end
 
     it { is_expected.to include("/private_downloads/") }
+  end
+
+  context "with an attachment that does not belong to a space" do
+    let(:process) { create(:participatory_process, organization:) }
+    let(:response) { create(:response, questionnaire: create(:questionnaire, questionnaire_for: process)) }
+    let(:blob) do
+      Decidim::Attachment.create!(attached_to: response, title: { en: "Doc" }, description: { en: "Doc" }, file: pdf, content_type: "application/pdf").file.blob
+    end
+
+    it { is_expected.to eq("See ") }
+
+    context "without a current organization" do
+      let(:current_organization) { nil }
+
+      it { is_expected.to eq("See ") }
+    end
+  end
+
+  context "with an attachment of a resource in the trash" do
+    let(:process) { create(:participatory_process, organization:) }
+    let(:component) { create(:proposal_component, participatory_space: process) }
+    let(:blob) do
+      Decidim::Attachment.create!(attached_to: create(:proposal, component:), title: { en: "Doc" }, description: { en: "Doc" }, file: pdf, content_type: "application/pdf").file.blob
+    end
+
+    before do
+      blob
+      allow(Rails.logger).to receive(:warn)
+    end
+
+    context "when the component is in the trash" do
+      before { component.destroy! }
+
+      it "renders as missing without a warning" do
+        expect(rendered).to eq("See ")
+        expect(Rails.logger).not_to have_received(:warn)
+      end
+    end
+
+    context "when the space is in the trash" do
+      before { process.destroy! }
+
+      it "renders as missing without a warning" do
+        expect(rendered).to eq("See ")
+        expect(Rails.logger).not_to have_received(:warn)
+      end
+    end
+  end
+
+  context "with a link to an attachment of the process being edited" do
+    subject(:form) do
+      Decidim::ParticipatoryProcesses::Admin::ParticipatoryProcessForm.from_model(process).with_context(current_organization: organization, process_id: process.id)
+    end
+
+    let(:process) { create(:participatory_process, :unpublished, organization:) }
+    let(:blob) do
+      Decidim::Attachment.create!(attached_to: process, title: { en: "Doc" }, description: { en: "Doc" }, file: pdf, content_type: "application/pdf").file.blob
+    end
+    let(:description) { %(<p><a href="#{blob.to_global_id}">document</a></p>) }
+
+    before { process.update!(description: { en: description }) }
+
+    it "keeps the link when the form is saved" do
+      Decidim::ParticipatoryProcesses::Admin::UpdateParticipatoryProcess.call(form, process)
+
+      expect(process.reload.read_attribute(:description)["en"]).to eq(description)
+    end
+  end
+
+  context "with an attachment whose owner cannot be resolved" do
+    let(:process) { create(:participatory_process, organization:) }
+    let(:attachment) do
+      Decidim::Attachment.create!(attached_to:, title: { en: "Doc" }, description: { en: "Doc" }, file: pdf, content_type: "application/pdf")
+    end
+    let(:blob) { attachment.file.blob }
+
+    context "when the class of the owner is gone" do
+      let(:attached_to) { process }
+
+      before do
+        attachment.update_columns(attached_to_type: "Decidim::Removed::Thing") # rubocop:disable Rails/SkipsModelValidations
+        allow(Rails.logger).to receive(:warn)
+      end
+
+      it { is_expected.to eq("See ") }
+
+      it "logs the record" do
+        rendered
+        expect(Rails.logger).to have_received(:warn).with("[blob_renderer_scope] Decidim::Attachment##{attachment.id} is not shown (NameError)")
+      end
+
+      context "without a current organization" do
+        let(:current_organization) { nil }
+
+        it { is_expected.to eq("See ") }
+      end
+    end
+
+    context "when the owner is gone" do
+      let(:attached_to) { create(:proposal, component: create(:proposal_component, participatory_space: create(:participatory_process, :restricted, organization:))) }
+
+      before do
+        attachment
+        attached_to.delete
+      end
+
+      it { is_expected.to eq("See ") }
+
+      context "without a current organization" do
+        let(:current_organization) { nil }
+
+        it { is_expected.to eq("See ") }
+      end
+    end
+
+    context "when the space of the owner is gone" do
+      let(:attached_to) { create(:proposal, component: create(:proposal_component, participatory_space: process)) }
+
+      before do
+        attachment
+        process.delete
+      end
+
+      it { is_expected.to eq("See ") }
+    end
   end
 
   context "with several blobs in one text" do

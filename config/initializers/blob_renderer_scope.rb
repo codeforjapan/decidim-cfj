@@ -24,9 +24,35 @@ module DecidimCfjBlobRendererScope
   def self.record_for(blob, organization)
     return unless blob.is_a?(ActiveStorage::Blob)
 
-    blob.attachments.where(record_type: ALLOWED_RECORD_TYPES).includes(:record).map(&:record).find do |record|
-      record && (organization.nil? || record.try(:organization) == organization)
+    source_of(blob).attachments.where(record_type: ALLOWED_RECORD_TYPES).includes(:record).filter_map(&:record).find do |record|
+      shown_in?(record, organization)
     end
+  end
+
+  # The image of a variant is shown as the blob it was made from. Saving
+  # content rendered with a processed variant stores the image of the variant.
+  def self.source_of(blob)
+    blob.attachments.find_by(record_type: "ActiveStorage::VariantRecord")&.record&.blob || blob
+  end
+
+  # A record whose owner cannot be resolved is not shown.
+  def self.shown_in?(record, organization)
+    return false if record.is_a?(Decidim::Attachment) && space_of(record.attached_to).nil?
+
+    owner = record.organization
+    owner.present? && (organization.nil? || owner == organization)
+  rescue NameError, ActiveRecord::RecordNotFound => e
+    Rails.logger.warn("[blob_renderer_scope] #{record.class.name}##{record.id} is not shown (#{e.class})")
+    false
+  end
+
+  # The participatory space an attachment belongs to, directly or through a
+  # component. An attachment without one, such as a file of a response to a
+  # questionnaire, is not shown.
+  def self.space_of(resource)
+    return resource if resource.is_a?(Decidim::Participable)
+
+    resource.try(:component)&.participatory_space
   end
 
   protected
