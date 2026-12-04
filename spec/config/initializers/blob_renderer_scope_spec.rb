@@ -333,6 +333,13 @@ RSpec.describe "BlobRenderer scope" do
     end
   end
 
+  context "with a broken variation" do
+    let(:blob) { editor_image_blob(organization) }
+    let(:source) { "See #{blob.to_global_id}/abc" }
+
+    it { is_expected.to eq(source) }
+  end
+
   context "with a blob that does not exist" do
     let(:source) { "See gid://decidim-app/ActiveStorage::Blob/0" }
 

@@ -73,9 +73,11 @@ module DecidimCfjBlobRendererScope
 
   private
 
+  # A broken variation key failed the whole page: decoding raises ArgumentError
+  # or JSON::ParserError, whose rescue upstream names JSON::ParseError (NameError).
   def replace_match(match, context, on_missing:)
     super
-  rescue Hidden
+  rescue Hidden, ArgumentError, NameError
     match
   end
 end

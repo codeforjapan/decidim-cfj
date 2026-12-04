@@ -26,19 +26,13 @@ module Decidim
         end
       end
 
-      def run(apply: false)
+      # 本文の gid は参加者も書けるので、書き込むのは一覧を確かめて only に挙げたレコードだけにする。
+      def run(apply: false, only: nil)
+        raise ArgumentError, "APPLY needs ONLY (the records to relink, e.g. Decidim::Blogs::Post#1)" if apply && only.nil?
+
         log "mode=#{apply ? "apply" : "dry-run"} references=#{references.size}"
-        skipped, relinkable = references.partition do |ref|
-          DecidimCfjBlobRendererScope.source_of(ref.blob).attachments.where(record_type: EDITOR_IMAGE_TYPES).none?
-        end
-        skipped.each { |ref| log "skipped #{describe(ref)} (not an editor image)" }
-        failures = 0
-        relinkable.group_by { |ref| [ref.blob, ref.organization] }.each do |(blob, organization), refs|
-          refs.each { |ref| log "reference #{describe(ref)} organization=#{organization.id}" }
-          apply ? relink_all(blob, organization, refs) : check(blob, organization)
-        rescue StandardError => e
-          failures += 1
-          log "failed blob=#{blob.id} organization=#{organization.id} (#{e.class}: #{e.message})"
+        failures = targets(apply ? only : nil).group_by { |ref| [ref.blob, ref.organization] }.count do |(blob, organization), refs|
+          !process(blob, organization, refs, apply:)
         end
         log "failures=#{failures}"
         failures.zero?
@@ -46,8 +40,41 @@ module Decidim
 
       private
 
+      def process(blob, organization, refs, apply:)
+        refs.each { |ref| log "reference #{describe(ref)} organization=#{organization.id} author=#{author_of(ref.record)}" }
+        apply ? relink_all(blob, organization, refs) : check(blob, organization)
+        true
+      rescue StandardError => e
+        log "failed blob=#{blob.id} organization=#{organization.id} (#{e.class}: #{e.message})"
+        false
+      end
+
+      def targets(only)
+        skipped, relinkable = references.partition do |ref|
+          DecidimCfjBlobRendererScope.source_of(ref.blob).attachments.where(record_type: EDITOR_IMAGE_TYPES).none?
+        end
+        skipped.each { |ref| log "skipped #{describe(ref)} (not an editor image)" }
+        return relinkable unless only
+
+        not_listed, listed = relinkable.partition { |ref| only.exclude?(key(ref)) }
+        not_listed.each { |ref| log "not listed #{describe(ref)}" }
+        listed
+      end
+
       def log(message)
         @output.puts(message)
+      end
+
+      def key(ref)
+        "#{ref.record.class.name}##{ref.record.id}"
+      end
+
+      def author_of(record)
+        author = record.try(:author) || record.try(:decidim_author)
+        return "none" unless author
+
+        admin = author.try(:admin?) ? " admin" : ""
+        "#{author.class.name}##{author.id}#{admin}"
       end
 
       def describe(ref)

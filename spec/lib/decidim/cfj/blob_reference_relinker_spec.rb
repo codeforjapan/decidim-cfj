@@ -26,6 +26,10 @@ RSpec.describe Decidim::Cfj::BlobReferenceRelinker do
     process.reload.read_attribute(:description)["en"]
   end
 
+  def apply_all(target = relinker)
+    target.run(apply: true, only: target.references.map { |ref| "#{ref.record.class.name}##{ref.record.id}" })
+  end
+
   def copies_in(org)
     Decidim::EditorImage.where(organization: org).where.not(id: own_image.id)
   end
@@ -43,7 +47,7 @@ RSpec.describe Decidim::Cfj::BlobReferenceRelinker do
   end
 
   context "when applying" do
-    before { relinker.run(apply: true) }
+    before { apply_all }
 
     let(:copy) { copies_in(organization).sole }
 
@@ -69,7 +73,7 @@ RSpec.describe Decidim::Cfj::BlobReferenceRelinker do
     end
 
     it "reports no failure" do
-      expect(described_class.new(output:).run(apply: true)).to be(true)
+      expect(apply_all(described_class.new(output:))).to be(true)
       expect(output.string).to include("failures=0")
     end
 
@@ -78,12 +82,41 @@ RSpec.describe Decidim::Cfj::BlobReferenceRelinker do
     end
   end
 
+  context "when applying without the list of records" do
+    it "refuses and changes nothing" do
+      other_image && own_image
+      expect { relinker.run(apply: true) }.to raise_error(ArgumentError)
+      expect(copies_in(organization)).to be_empty
+      expect(stored_description).to eq(description)
+    end
+  end
+
+  context "when a participant wrote the reference" do
+    let!(:proposal) do
+      create(:proposal, component: create(:proposal_component, participatory_space: process), body: { en: %(<img src="#{other_image.file.blob.to_global_id}">) })
+    end
+
+    it "shows who wrote it" do
+      relinker.run
+
+      expect(output.string).to include("reference Decidim::Proposals::Proposal##{proposal.id}.body blob=#{other_image.file.blob.id} organization=#{organization.id} author=")
+    end
+
+    it "relinks only the records in the list" do
+      relinker.run(apply: true, only: ["Decidim::ParticipatoryProcess##{process.id}"])
+
+      expect(stored_description).to include(copies_in(organization).sole.file.blob.to_global_id.to_s)
+      expect(proposal.reload.body["en"]).to include(other_image.file.blob.to_global_id.to_s)
+      expect(output.string).to include("not listed Decidim::Proposals::Proposal##{proposal.id}.body")
+    end
+  end
+
   context "when the upload fails" do
     it "leaves the content and creates no image" do
       other_image && own_image
       allow(ActiveStorage::Blob).to receive(:create_and_upload!).and_raise(ActiveStorage::IntegrityError)
 
-      relinker.run(apply: true)
+      apply_all
 
       expect(copies_in(organization)).to be_empty
       expect(stored_description).to eq(description)
@@ -98,13 +131,13 @@ RSpec.describe Decidim::Cfj::BlobReferenceRelinker do
     end
 
     it "leaves the content and no blob" do
-      expect { relinker.run(apply: true) }.not_to(change { [Decidim::EditorImage.count, ActiveStorage::Blob.count] })
+      expect { apply_all }.not_to(change { [Decidim::EditorImage.count, ActiveStorage::Blob.count] })
       expect(stored_description).to eq(description)
       expect(output.string).to include("failed blob=#{other_image.file.blob.id} organization=#{organization.id} (ActiveRecord::RecordInvalid")
     end
 
     it "reports the failure" do
-      expect(relinker.run(apply: true)).to be(false)
+      expect(apply_all).to be(false)
       expect(output.string).to include("failures=1")
     end
   end
@@ -116,7 +149,7 @@ RSpec.describe Decidim::Cfj::BlobReferenceRelinker do
 
     before do
       other_image.file.blob.service.delete(other_image.file.blob.key)
-      relinker.run(apply:)
+      apply ? apply_all : relinker.run
     end
 
     context "without applying" do
@@ -148,7 +181,7 @@ RSpec.describe Decidim::Cfj::BlobReferenceRelinker do
     let(:description) { %(<p><img src="#{private_blob.to_global_id}"></p>) }
 
     it "does not copy it" do
-      expect { relinker.run(apply: true) }.not_to change(Decidim::EditorImage, :count)
+      expect { apply_all }.not_to change(Decidim::EditorImage, :count)
       expect(stored_description).to eq(description)
       expect(output.string).to include("skipped Decidim::ParticipatoryProcess##{process.id}.description blob=#{private_blob.id}")
     end
@@ -159,7 +192,7 @@ RSpec.describe Decidim::Cfj::BlobReferenceRelinker do
     let(:description) { %(<p><img src="#{variant_blob.to_global_id}"></p>) }
 
     it "copies it as an editor image" do
-      relinker.run(apply: true)
+      apply_all
 
       copy = Decidim::EditorImage.where(organization:).sole
       expect(copy.file.blob.download).to eq(variant_blob.download)
@@ -171,7 +204,7 @@ RSpec.describe Decidim::Cfj::BlobReferenceRelinker do
     let(:other_image) { create(:awesome_editor_image, organization: other_organization) }
 
     it "copies it as an editor image" do
-      relinker.run(apply: true)
+      apply_all
 
       expect(stored_description).to include(copies_in(organization).sole.file.blob.to_global_id.to_s)
     end
@@ -183,7 +216,7 @@ RSpec.describe Decidim::Cfj::BlobReferenceRelinker do
     let!(:third_process) { create(:participatory_process, organization: third_organization, description: { en: %(<img src="#{other_image.file.blob.to_global_id}">) }) }
 
     it "copies it into each organization" do
-      relinker.run(apply: true)
+      apply_all
 
       expect(stored_description).to include(copies_in(organization).sole.file.blob.to_global_id.to_s)
       expect(third_process.reload.description["en"]).to include(copies_in(third_organization).sole.file.blob.to_global_id.to_s)
@@ -194,7 +227,7 @@ RSpec.describe Decidim::Cfj::BlobReferenceRelinker do
     let(:description) { %(<p><img src="#{other_image.file.blob.to_global_id}"></p><p>gid://decidim-app/ActiveStorage::Blob/#{other_image.file.blob.id}9999</p>) }
 
     it "relinks only the exact ID" do
-      relinker.run(apply: true)
+      apply_all
 
       expect(stored_description).to include("ActiveStorage::Blob/#{other_image.file.blob.id}9999")
     end
