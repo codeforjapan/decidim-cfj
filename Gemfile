@@ -23,7 +23,7 @@ gem "faker"
 
 gem "deface"
 gem "image_processing"
-gem "mini_magick", "~> 4.13"
+gem "mini_magick", "~> 5.1"
 gem "newrelic_rpm"
 
 gem "omniauth-cityos-dcp", git: "https://github.com/TheDesignium/omniauth-cityos-dcp.git", tag: "v1.5.2"
