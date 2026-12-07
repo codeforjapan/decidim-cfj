@@ -12,9 +12,7 @@ jobs:
   rubocop:
     name: Rubocop
     permissions:
-      actions: write
       contents: read
-      id-token: write
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repo
@@ -41,6 +39,7 @@ jobs:
       SLACK_API_TOKEN: xoxb-dummy
       SLACK_MESSAGE_CHANNEL: '#test'
     permissions:
+      contents: read
       packages: read
     services:
       db:
@@ -136,6 +135,8 @@ jobs:
 
   jstest:
     name: JS Test
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repo
