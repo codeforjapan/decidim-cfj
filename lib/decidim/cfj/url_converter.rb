@@ -113,7 +113,7 @@ module Decidim
             path_parts.length > 1 ? path_parts[1] : nil
           end
         rescue URI::InvalidURIError => e
-          Rails.logger.warn "Invalid S3 URL: #{s3_url}, error: #{e.message}"
+          Rails.logger.warn "Invalid S3 URL (#{e.class})"
           nil
         rescue StandardError => e
           Rails.logger.warn "Failed to extract key from S3 URL: #{e.message}"

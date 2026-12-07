@@ -79,7 +79,7 @@ module DecidimOmniauthRegistrationAuditLog
 
     Rails.logger.public_send(result == "ok" ? :info : :warn,
                              "[omniauth] phase=registration result=#{result} " \
-                             "provider=#{@form.try(:provider)} uid=#{@form.try(:uid)} " \
+                             "provider=#{@form.try(:provider).inspect} uid=#{@form.try(:uid).inspect} " \
                              "errors=#{error_keys.presence || "-"} " \
                              "request_id=#{request.request_id}")
   end
