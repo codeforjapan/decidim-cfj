@@ -76,7 +76,7 @@ jobs:
           rm /tmp/chrome.deb
 
       - name: Install the ChromeDriver for the installed Chrome
-        uses: nanasess/setup-chromedriver@v2
+        uses: nanasess/setup-chromedriver@v3
 
       - name: check imagemagick
         run: |
