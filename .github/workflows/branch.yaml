@@ -1,6 +1,8 @@
 name: Pull request Check & test
 
-permissions: write-all
+permissions:
+  contents: read
+  packages: read
 
 # Cancel superseded runs on the same PR so only the latest push is checked.
 concurrency:

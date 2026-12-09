@@ -12,9 +12,7 @@ jobs:
   rubocop:
     name: Rubocop
     permissions:
-      actions: write
       contents: read
-      id-token: write
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repo
@@ -41,6 +39,7 @@ jobs:
       SLACK_API_TOKEN: xoxb-dummy
       SLACK_MESSAGE_CHANNEL: '#test'
     permissions:
+      contents: read
       packages: read
     services:
       db:
@@ -76,7 +75,7 @@ jobs:
           rm /tmp/chrome.deb
 
       - name: Install the ChromeDriver for the installed Chrome
-        uses: nanasess/setup-chromedriver@v2
+        uses: nanasess/setup-chromedriver@v3
 
       - name: check imagemagick
         run: |
@@ -136,6 +135,8 @@ jobs:
 
   jstest:
     name: JS Test
+    permissions:
+      contents: read
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Repo
