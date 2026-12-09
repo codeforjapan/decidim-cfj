@@ -317,11 +317,12 @@ RSpec.describe "Decidim::Assemblies::Admin BulkAccountIssuesController" do
 
       before { sign_in admin_user }
 
-      it "rejects the request without creating any user" do
+      it "redirects back to the form without creating any user" do
         with_lock_held_elsewhere(organization) do
           post(create_path, params:)
 
-          expect(response).to have_http_status(:unprocessable_content)
+          expect(response).to redirect_to(new_path)
+          expect(flash[:alert]).to be_present
           expect(issued_users.count).to eq(0)
         end
       end

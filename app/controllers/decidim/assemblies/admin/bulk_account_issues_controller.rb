@@ -52,13 +52,15 @@ module Decidim
                     type: "text/csv; charset=utf-8",
                     filename: "issued_accounts_#{Time.current.strftime("%Y%m%d%H%M%S")}.csv",
                     disposition: "attachment"
+        # Redirect instead of rendering: reloading a page rendered as the POST response posts it
+        # again, and once the running issue has released the lock that repost really issues.
         rescue Decidim::BulkSpaceAccountIssuer::Busy
-          flash.now[:alert] = t("create.errors.busy", scope: "decidim.assemblies.admin.bulk_account_issues")
-          render :new, status: :unprocessable_content
+          flash[:alert] = t("create.errors.busy", scope: "decidim.assemblies.admin.bulk_account_issues")
+          redirect_to decidim_admin_assemblies.new_assembly_bulk_account_issue_path(current_assembly)
         rescue ArgumentError => e
           # BulkSpaceAccountIssuer#validate! の検証エラー（原則ここには来ない: Form の検証で先に弾く）
-          flash.now[:alert] = e.message
-          render :new, status: :unprocessable_content
+          flash[:alert] = e.message
+          redirect_to decidim_admin_assemblies.new_assembly_bulk_account_issue_path(current_assembly)
         end
 
         private
