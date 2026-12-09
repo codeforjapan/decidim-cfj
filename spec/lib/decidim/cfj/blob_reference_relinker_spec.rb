@@ -99,7 +99,7 @@ RSpec.describe Decidim::Cfj::BlobReferenceRelinker do
     it "shows who wrote it" do
       relinker.run
 
-      expect(output.string).to include("reference Decidim::Proposals::Proposal##{proposal.id}.body blob=#{other_image.file.blob.id} organization=#{organization.id} author=")
+      expect(output.string).to include("reference Decidim::Proposals::Proposal##{proposal.id}.body blob=#{other_image.file.blob.id} organization=#{organization.id} author=Decidim::User##{proposal.creator_author.id}")
     end
 
     it "relinks only the records in the list" do

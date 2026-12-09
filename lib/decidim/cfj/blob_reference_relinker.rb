@@ -70,7 +70,8 @@ module Decidim
       end
 
       def author_of(record)
-        author = record.try(:author) || record.try(:decidim_author)
+        # 提案などの共著のリソースは creator_author が作者
+        author = record.try(:author) || record.try(:decidim_author) || record.try(:creator_author)
         return "none" unless author
 
         admin = author.try(:admin?) ? " admin" : ""

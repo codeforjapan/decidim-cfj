@@ -237,6 +237,27 @@ RSpec.describe "BlobRenderer scope" do
     end
   end
 
+  context "with a link to an attachment of the restricted process being edited" do
+    subject(:form) do
+      Decidim::ParticipatoryProcesses::Admin::ParticipatoryProcessForm.from_model(process).with_context(current_organization: organization, process_id: process.id)
+    end
+
+    let(:process) { create(:participatory_process, :restricted, organization:) }
+    let(:blob) do
+      Decidim::Attachment.create!(attached_to: process, title: { en: "Doc" }, description: { en: "Doc" }, file: pdf, content_type: "application/pdf").file.blob
+    end
+    let(:description) { %(<p><a href="#{blob.to_global_id}">document</a></p>) }
+
+    before { process.update!(description: { en: description }) }
+
+    it "passes the private download to the editor and keeps the GlobalID when the form is saved" do
+      expect(form.description["en"]).to include("/private_downloads/")
+      Decidim::ParticipatoryProcesses::Admin::UpdateParticipatoryProcess.call(form, process)
+
+      expect(process.reload.read_attribute(:description)["en"]).to eq(description)
+    end
+  end
+
   context "with an image of another organization in the process being edited" do
     subject(:form) do
       Decidim::ParticipatoryProcesses::Admin::ParticipatoryProcessForm.from_model(process).with_context(current_organization: organization, process_id: process.id)

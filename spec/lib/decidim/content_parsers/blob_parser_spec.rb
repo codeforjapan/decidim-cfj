@@ -119,6 +119,44 @@ describe "BlobParser with S3 URL support" do
   end
 
   # Test integration with actual Decidim models
+  describe "private download URLs" do
+    subject(:rewritten) { Decidim::ContentParsers::BlobParser.new(content, {}).rewrite }
+
+    let(:organization) { create(:organization) }
+    let(:process) { create(:participatory_process, :restricted, organization:) }
+    let(:attachment) do
+      Decidim::Attachment.create!(attached_to: process, title: { en: "Doc" }, description: { en: "Doc" },
+                                  file: Decidim::Dev.test_file("Exampledocument.pdf", "application/pdf"), content_type: "application/pdf")
+    end
+    let(:token) { Decidim::PrivateDownload.for(attachment, attachment_name: :file).token }
+
+    ["", "https://example.org"].each do |host|
+      context "with an attachment#{host.present? ? " and a host" : ""}" do
+        let(:content) { %(<a href="#{host}/ja/private_downloads/#{token}">document</a>) }
+
+        it "turns the URL back into the GlobalID of the blob" do
+          expect(rewritten).to eq(%(<a href="#{attachment.file.blob.to_global_id}">document</a>))
+        end
+      end
+    end
+
+    context "with a download of something other than an attachment file" do
+      let(:content) { %(<a href="/ja/private_downloads/#{Decidim::PrivateDownload.for(process, attachment_name: :hero_image).token}">x</a>) }
+
+      it "keeps a download of anything but an attachment file" do
+        expect(rewritten).to eq(content)
+      end
+    end
+
+    context "with an invalid token" do
+      let(:content) { %(<a href="/ja/private_downloads/broken">document</a>) }
+
+      it "keeps the URL" do
+        expect(rewritten).to eq(content)
+      end
+    end
+  end
+
   describe "integration with Decidim models" do
     let(:organization) { create(:organization) }
     let(:user) { create(:user, organization:) }
