@@ -30,8 +30,10 @@ module IframeDisablerAttributesOverride
     node["style"] = Loofah::HTML5::Scrub.scrub_css(node["style"]) if node["style"]
   end
 
+  # "<" and ">" never appear in a usable URL and could end the comment.
   def https_url?(value)
-    URI.parse(value.to_s.strip).is_a?(URI::HTTPS)
+    url = value.to_s.strip
+    !url.match?(/[<>]/) && URI.parse(url).is_a?(URI::HTTPS)
   rescue URI::InvalidURIError
     false
   end

@@ -46,6 +46,30 @@ RSpec.describe IframeDisablerAttributesOverride do
     end
   end
 
+  context "with an https src that is not a valid URI" do
+    let(:input) { %(<iframe src="https://example.jp/動画 1"></iframe>) }
+
+    it "removes the src" do
+      expect(iframe["src"]).to be_nil
+    end
+  end
+
+  context "with a protocol-relative src" do
+    let(:input) { %(<iframe src="//www.youtube.com/embed/abc"></iframe>) }
+
+    it "removes the src" do
+      expect(iframe["src"]).to be_nil
+    end
+  end
+
+  context "with an https src containing angle brackets" do
+    let(:input) { %(<iframe src="https://example.org/?q=<x>"></iframe>) }
+
+    it "removes the src" do
+      expect(iframe["src"]).to be_nil
+    end
+  end
+
   context "with a value that would close the comment" do
     let(:input) { %(<iframe src="https://example.org/a--b" title="--><img src=x onerror=alert(1)>--!>"></iframe>) }
 
