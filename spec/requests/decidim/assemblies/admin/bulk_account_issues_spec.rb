@@ -157,6 +157,14 @@ RSpec.describe "Decidim::Assemblies::Admin BulkAccountIssuesController" do
         expect(response.body).to include("example.test")
       end
 
+      it "marks the form so that its button stays disabled until the download starts" do
+        get new_path
+
+        expect(response.body).to include('data-download-form="download_token"')
+        expect(response.body).to include('name="download_token"')
+        expect(response.body).to include("decidim_cfj_download_form")
+      end
+
       it "keeps the assembly admin sidebar" do
         get new_path
 
@@ -219,6 +227,26 @@ RSpec.describe "Decidim::Assemblies::Admin BulkAccountIssuesController" do
         expect(response.body).to include("a-high-a001")
         expect(response.body).to include("・") # フリガナ列
         expect(response.headers["Cache-Control"]).to include("no-store")
+      end
+
+      it "sets a cookie named after the download token so the form can enable its button again" do
+        post create_path, params: params.merge(download_token: "lq3k9-4fz1")
+
+        expect(response.cookies["download_token_lq3k9-4fz1"]).to eq("1")
+      end
+
+      # A background tab may poll only once a minute.
+      it "keeps the download cookie well past a throttled poll" do
+        post create_path, params: params.merge(download_token: "lq3k9-4fz1")
+
+        cookie = Array(response.headers["Set-Cookie"]).join("\n").lines.find { |line| line.start_with?("download_token_") }
+        expect(Time.zone.parse(cookie[/expires=([^;]+)/i, 1])).to be > 30.minutes.from_now
+      end
+
+      it "does not set a cookie for a malformed download token" do
+        post create_path, params: params.merge(download_token: "a;b")
+
+        expect(response.cookies.keys).not_to include(a_string_starting_with("download_token"))
       end
 
       it "links the accounts to the space" do

@@ -45,6 +45,7 @@ ja:
             form:
               admin_count: 管理者数（このスペースの管理権限つき）
               explanation: 一度に発行できるのは合計 %{max} 件までです。発行が終わると、認証情報（パスワードとフリガナ）を含む結果CSVのダウンロードが始まります。
+              issuing: 発行中…
               participant_count: 参加者数
               submit: 一括発行する
               title: 発行数

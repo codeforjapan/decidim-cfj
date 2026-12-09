@@ -1,4 +1,5 @@
 <% add_decidim_page_title(t(".title")) %>
+<%= append_javascript_pack_tag "decidim_cfj_download_form" %>
 
 <div class="card">
   <div class="item_show__header">
@@ -53,7 +54,9 @@
                     scope: :bulk_account_issue,
                     method: :post,
                     builder: ActionView::Helpers::FormBuilder,
-                    html: { class: "form form-defaults" } do |form| %>
+                    html: { class: "form form-defaults", data: { download_form: DownloadTokenCookie::COOKIE_PREFIX } } do |form| %>
+        <%= hidden_field_tag :download_token, nil, id: nil %>
+
         <div class="row column">
           <%= form.label :participant_count, t(".form.participant_count"), class: "form__label" %>
           <%= form.number_field :participant_count, value: 0, min: 0, max: max_accounts, required: true %>
@@ -66,7 +69,8 @@
 
         <div class="item__edit-sticky">
           <div class="item__edit-sticky-container">
-            <%= form.submit t(".form.submit"), class: "button button__sm button__secondary", data: { disable_with: false } %>
+            <%= form.submit t(".form.submit"), class: "button button__sm button__secondary",
+                            data: { disable_with: false, pending_text: t(".form.issuing") } %>
           </div>
         </div>
       <% end %>

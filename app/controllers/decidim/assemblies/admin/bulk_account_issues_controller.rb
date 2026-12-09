@@ -12,6 +12,7 @@ module Decidim
       # 同期処理のため1回の発行数に上限を設けている。超える場合は複数回に分けるか rake を使う。
       class BulkAccountIssuesController < Decidim::Assemblies::Admin::ApplicationController
         include Concerns::AssemblyAdmin
+        include ::DownloadTokenCookie
 
         # AssemblyAdmin と同じコアのクラスに、独自リソース用のクラスを足したチェーン。
         #
@@ -48,6 +49,7 @@ module Decidim
           results = issuer.issue(@form.instructions)
           log_issue(results)
 
+          set_download_token_cookie
           send_data results_csv(results),
                     type: "text/csv; charset=utf-8",
                     filename: "issued_accounts_#{Time.current.strftime("%Y%m%d%H%M%S")}.csv",
