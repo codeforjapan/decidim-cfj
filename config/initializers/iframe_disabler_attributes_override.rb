@@ -4,7 +4,10 @@
 # scrubber runs, and the data consent script puts the comment back as markup.
 # Keep only the attributes an embed needs before the iframe is wrapped.
 module IframeDisablerAttributesOverride
-  ALLOWED_ATTRIBUTES = %w(src title width height allowfullscreen frameborder style scrolling).freeze
+  ALLOWED_ATTRIBUTES = %w(
+    src title width height allowfullscreen frameborder style scrolling
+    allow loading referrerpolicy sandbox
+  ).freeze
 
   private
 
