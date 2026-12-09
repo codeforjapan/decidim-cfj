@@ -21,6 +21,10 @@ on:
       aws-ecr-repo-name:
         required: true
 
+permissions:
+  contents: read
+  id-token: write
+
 jobs:
   build:
     name: Build

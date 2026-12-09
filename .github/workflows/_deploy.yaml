@@ -17,7 +17,6 @@ on:
         default: staging
 
 permissions:
-  actions: write
   contents: read
   id-token: write
 
