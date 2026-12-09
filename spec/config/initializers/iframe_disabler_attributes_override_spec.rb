@@ -76,6 +76,10 @@ RSpec.describe IframeDisablerAttributesOverride do
     it "keeps only the comment of the wrapped iframe" do
       expect(comments.map { |comment| Nokogiri::HTML::DocumentFragment.parse(comment.content).element_children.map(&:name) }).to eq([%w(iframe)])
     end
+
+    it "keeps only the wrapper of the iframe" do
+      expect(Nokogiri::HTML::DocumentFragment.parse(html).css(".disabled-iframe").size).to eq(1)
+    end
   end
 
   context "with a style that is not safe" do
