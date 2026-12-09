@@ -123,33 +123,92 @@ describe "BlobParser with S3 URL support" do
     subject(:rewritten) { Decidim::ContentParsers::BlobParser.new(content, {}).rewrite }
 
     let(:organization) { create(:organization) }
+    let(:current_organization) { organization }
     let(:process) { create(:participatory_process, :restricted, organization:) }
+    let(:pdf) { Decidim::Dev.test_file("Exampledocument.pdf", "application/pdf") }
     let(:attachment) do
-      Decidim::Attachment.create!(attached_to: process, title: { en: "Doc" }, description: { en: "Doc" },
-                                  file: Decidim::Dev.test_file("Exampledocument.pdf", "application/pdf"), content_type: "application/pdf")
+      Decidim::Attachment.create!(attached_to: process, title: { en: "Doc" }, description: { en: "Doc" }, file: pdf, content_type: "application/pdf")
     end
     let(:token) { Decidim::PrivateDownload.for(attachment, attachment_name: :file).token }
+    let(:gid) { attachment.file.blob.to_global_id.to_s }
 
-    ["", "https://example.org"].each do |host|
-      context "with an attachment#{host.present? ? " and a host" : ""}" do
-        let(:content) { %(<a href="#{host}/ja/private_downloads/#{token}">document</a>) }
+    before { DecidimCfjBlobRendererScope::Current.organization = current_organization }
+
+    after { DecidimCfjBlobRendererScope::Current.reset }
+
+    def link(href) = %(<a href="#{href}">document</a>)
+
+    ["/private_downloads/%s", "/ja/private_downloads/%s", "https://example.org/private_downloads/%s?x=1#top"].each do |url|
+      context "with an attachment of the organization at #{url}" do
+        let(:content) { link(format(url, token)) }
 
         it "turns the URL back into the GlobalID of the blob" do
-          expect(rewritten).to eq(%(<a href="#{attachment.file.blob.to_global_id}">document</a>))
+          expect(rewritten).to eq(link(gid))
         end
       end
     end
 
-    context "with a download of something other than an attachment file" do
-      let(:content) { %(<a href="/ja/private_downloads/#{Decidim::PrivateDownload.for(process, attachment_name: :hero_image).token}">x</a>) }
+    context "when the private download is in the middle of another URL" do
+      let(:content) { link("https://example.org/other/private_downloads/#{token}") }
 
-      it "keeps a download of anything but an attachment file" do
+      it "keeps the URL" do
+        expect(rewritten).to eq(content)
+      end
+    end
+
+    context "with an attachment of another organization" do
+      let(:current_organization) { create(:organization) }
+      let(:content) { link("/private_downloads/#{token}") }
+
+      it "keeps the URL" do
+        expect(rewritten).to eq(content)
+      end
+    end
+
+    context "without a current organization" do
+      let(:current_organization) { nil }
+      let(:content) { link("/private_downloads/#{token}") }
+
+      it "keeps the URL" do
+        expect(rewritten).to eq(content)
+      end
+    end
+
+    context "with a private export" do
+      let(:export) do
+        create(:private_export, organization:).tap { |e| e.file.attach(io: StringIO.new("zip"), filename: "export.zip") }
+      end
+      let(:content) { link("/private_downloads/#{Decidim::PrivateDownload.for(export, attachment_name: :file).token}") }
+
+      it "keeps the URL" do
+        expect(rewritten).to eq(content)
+      end
+    end
+
+    context "with an identity document" do
+      let(:authorization) { create(:authorization, user: create(:user, organization:)) }
+      let(:content) do
+        link("/private_downloads/#{Decidim::PrivateDownload.for(authorization, attachment_name: :verification_attachment).token}") +
+          link("/private_downloads/#{Decidim::PrivateDownload.for(authorization, attachment_name: :file).token}")
+      end
+
+      it "keeps the URLs" do
+        expect(rewritten).to eq(content)
+      end
+    end
+
+    context "with a deleted attachment" do
+      let(:content) { link("/private_downloads/#{token}") }
+
+      before { attachment.delete }
+
+      it "keeps the URL" do
         expect(rewritten).to eq(content)
       end
     end
 
     context "with an invalid token" do
-      let(:content) { %(<a href="/ja/private_downloads/broken">document</a>) }
+      let(:content) { link("/private_downloads/broken") }
 
       it "keeps the URL" do
         expect(rewritten).to eq(content)
