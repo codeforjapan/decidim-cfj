@@ -6,7 +6,7 @@
 # Rails 7 defaults, plus :code for verification and OAuth codes and :unique_id
 # for authorizations.
 Rails.application.config.filter_parameters += [
-  :passw, :secret, :token, :_key, :crypt, :salt, :certificate, :otp, :ssn, :code, :unique_id,
+  :passw, :email, :secret, :token, :_key, :crypt, :salt, :certificate, :otp, :ssn, :code, :unique_id,
   :real_name, :address, :birth_year, :gender, :occupation
 ]
 

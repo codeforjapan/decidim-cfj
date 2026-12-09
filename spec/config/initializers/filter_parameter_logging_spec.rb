@@ -20,16 +20,23 @@ RSpec.describe "filter_parameter_logging initializer" do
 
       expect(filtered.values).to all(eq("[FILTERED]"))
     end
+
+    it "filters email addresses" do
+      filtered = filter.filter("user" => { "email" => "user@example.org" })
+
+      expect(filtered).to eq("user" => { "email" => "[FILTERED]" })
+    end
   end
 
   # Devise already hides its own token columns from User#inspect; these are not
   # among them.
   describe "model attributes" do
-    let(:user) { build(:user, newsletter_token: token) }
+    let(:user) { build(:user, newsletter_token: token, email: "user@example.org") }
     let(:authorization) { build(:authorization, unique_id: token) }
 
     it "are filtered from #inspect" do
       expect(user.inspect).not_to include(token)
+      expect(user.inspect).not_to include("user@example.org")
       expect(authorization.inspect).not_to include(token)
     end
   end
