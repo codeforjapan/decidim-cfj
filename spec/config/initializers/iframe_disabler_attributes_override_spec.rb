@@ -69,6 +69,15 @@ RSpec.describe IframeDisablerAttributesOverride do
     end
   end
 
+  context "with comments in the input" do
+    let(:input) { %(<p>a<!-- b --></p><div class="disabled-iframe"><!-- <p>c</p> --></div><iframe src="https://example.org/"></iframe>) }
+    let(:comments) { Nokogiri::HTML::DocumentFragment.parse(html).xpath(".//comment()") }
+
+    it "keeps only the comment of the wrapped iframe" do
+      expect(comments.map { |comment| Nokogiri::HTML::DocumentFragment.parse(comment.content).element_children.map(&:name) }).to eq([%w(iframe)])
+    end
+  end
+
   context "with a style that is not safe" do
     let(:input) { %(<iframe src="https://example.org/" style="background: url(javascript:alert(1))"></iframe>) }
 

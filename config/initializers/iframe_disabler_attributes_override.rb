@@ -9,6 +9,9 @@ module IframeDisablerAttributesOverride
   private
 
   def disable_iframes(node)
+    # Only the comments added by IframeDisabler itself should reach the page.
+    return node.remove if node.comment?
+
     restrict_iframe_attributes(node) if node.name == "iframe"
     super
   end
