@@ -28,7 +28,7 @@ module Decidim
 
         io, filename = Decidim::UserExtension::AvatarFetcher.call(avatar_url)
         unless io
-          Rails.logger.info { "[Decidim::UserExtension] avatar not attached for #{@user.email}" }
+          Rails.logger.info { "[Decidim::UserExtension] avatar not attached" }
           return
         end
 
