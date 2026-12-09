@@ -10,6 +10,8 @@ module Decidim
     # 同期処理のため、ファイルサイズと行数に上限を設けている。上限を超える規模が必要になったら
     # ActiveJob 化を検討すること。
     class BulkUserImportsController < Decidim::Admin::ApplicationController
+      include ::DownloadTokenCookie
+
       layout "decidim/admin/users"
 
       add_breadcrumb_item_from_menu :admin_user_menu
@@ -75,6 +77,7 @@ module Decidim
         results = Decidim::BulkUserImporter.new(organization: current_organization).import(rows)
         log_import(results)
 
+        set_download_token_cookie
         send_data results_csv(results),
                   type: "text/csv; charset=utf-8",
                   filename: "created_users_#{Time.current.strftime("%Y%m%d%H%M%S")}.csv",

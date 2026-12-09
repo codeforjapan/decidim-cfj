@@ -115,6 +115,12 @@ RSpec.describe "Decidim::Admin BulkUserImportsController" do
         expect(response.body).to include("created")
       end
 
+      it "sets a cookie named after the download token so the form can enable its button again" do
+        post decidim_admin.bulk_user_import_path, params: params.merge(download_token: "lq3k9-4fz1")
+
+        expect(response.cookies["download_token_lq3k9-4fz1"]).to eq("1")
+      end
+
       it "creates the user in the current organization" do
         expect { post(decidim_admin.bulk_user_import_path, params:) }.to change(Decidim::User, :count).by(1)
 

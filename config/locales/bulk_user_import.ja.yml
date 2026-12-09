@@ -34,6 +34,7 @@ ja:
           upload:
             explanation: 登録が終わると、認証情報を含む結果CSVのダウンロードが始まります。画面はこのままです。
             file_label: CSVファイル
+            importing: 登録中…
             submit: 一括登録する
             title: CSVをアップロード
           warning:

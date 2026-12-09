@@ -34,6 +34,7 @@ en:
           upload:
             explanation: When the import finishes, a result CSV containing the credentials is downloaded. The page stays as it is.
             file_label: CSV file
+            importing: Importing…
             submit: Import
             title: Upload a CSV
           warning:
