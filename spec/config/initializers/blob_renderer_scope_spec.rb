@@ -133,6 +133,16 @@ RSpec.describe "BlobRenderer scope" do
     end
   end
 
+  context "with a variation that is valid JSON but not a hash" do
+    let(:source) { "See #{blob.to_global_id}/#{Base64.strict_encode64(ActiveSupport::JSON.encode("abc"))}" }
+    let(:blob) { editor_image_blob(organization) }
+
+    it "shows the blob as it is" do
+      expect(rendered).to include("/rails/active_storage/disk/").and include(blob.filename.to_s)
+      expect(rendered).not_to include("/rails/active_storage/representations/")
+    end
+  end
+
   context "with a variation of a blob that is not an image" do
     let(:source) { "See #{blob.to_global_id}/#{Base64.strict_encode64({ format: "png", resize_to_limit: [100, 100] }.to_json)}" }
     let(:blob) { attachment_blob(organization) }
