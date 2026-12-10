@@ -149,6 +149,19 @@ describe "Editor resource link override" do
     end
   end
 
+  describe "blob の gid" do
+    let(:blob) { create(:editor_image).file.blob }
+    let(:html) { %(<img src="#{blob.to_global_id}">) }
+
+    # BlobRenderer が表示しないと判断した blob の gid は、ここでも URL にしない
+    it "URL に戻さない" do
+      allow(GlobalID::Locator).to receive(:locate).and_call_original
+
+      expect(rewrite).to eq(html)
+      expect(GlobalID::Locator).not_to have_received(:locate)
+    end
+  end
+
   describe "属性値の一部に含まれる gid" do
     let(:html) { %(<a href="mailto:?body=#{proposal_gid}">x</a>) }
 
@@ -214,13 +227,7 @@ describe "Editor resource link override" do
     end
 
     describe "BlobRendererでのBlob GID対応との共存" do
-      let(:blob) do
-        ActiveStorage::Blob.create_and_upload!(
-          io: File.open(Decidim::Dev.asset("city.jpeg")),
-          filename: "city.jpeg",
-          content_type: "image/jpeg"
-        )
-      end
+      let(:blob) { create(:editor_image, organization:).file.blob }
       let(:html) { %(<img src="#{blob.to_global_id}">) }
 
       it "Blob GID も従来通り添付ファイルURLに変換される" do

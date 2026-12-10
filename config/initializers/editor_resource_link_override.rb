@@ -78,6 +78,8 @@ module DecidimCfjEditorResourceLink
   def resource_url(gid, public_only:)
     global_id = GlobalID.parse(gid)
     return if global_id.nil?
+    # A blob that BlobRenderer did not render must stay a GlobalID
+    return if global_id.model_name == "ActiveStorage::Blob"
     return if public_only && PUBLIC_MODELS.exclude?(global_id.model_name)
 
     resource = GlobalID::Locator.locate(global_id)
