@@ -38,7 +38,7 @@ GIT
 
 GIT
   remote: https://github.com/codeforjapan/decidim-module-term_customizer.git
-  revision: a86661e99e8ddbfa175bfa74316ba9b7b8d395e6
+  revision: 9f2c62e659063aac3ac4e1da16a5c47617cf9fb0
   branch: 032-ja
   specs:
     decidim-term_customizer (0.32.0)
