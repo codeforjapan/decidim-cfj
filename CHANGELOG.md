@@ -1,5 +1,18 @@
 # Change Log
 
+## [1.23.0](https://github.com/codeforjapan/decidim-cfj/compare/v1.22.6...v1.23.0) (2026-12-10)
+
+
+### Features
+
+* add email to logging fliter ([#1020](https://github.com/codeforjapan/decidim-cfj/issues/1020)) ([5c0647b](https://github.com/codeforjapan/decidim-cfj/commit/5c0647b8df1c38c4a3f7e9e316f7adc425bb028d))
+
+
+### Bug Fixes
+
+* keep the bulk issue buttons disabled until the CSV download starts ([#1021](https://github.com/codeforjapan/decidim-cfj/issues/1021)) ([422793c](https://github.com/codeforjapan/decidim-cfj/commit/422793c05c1ab09bdb06ee14d55305e19f3f5178))
+* 本文中のファイルの参照を、その組織のエディター画像と添付ファイルに限る ([#1013](https://github.com/codeforjapan/decidim-cfj/issues/1013)) ([f05515c](https://github.com/codeforjapan/decidim-cfj/commit/f05515cf11b226b06ee1bd470376763cda5a7c31))
+
 ## [1.22.6](https://github.com/codeforjapan/decidim-cfj/compare/v1.22.5...v1.22.6) (2026-12-07)
 
 
