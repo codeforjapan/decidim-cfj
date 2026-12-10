@@ -112,6 +112,37 @@ RSpec.describe "BlobRenderer scope" do
     it { is_expected.to include("/rails/active_storage/representations/") }
   end
 
+  context "with a variation that DecidimCfjBlobVariation does not allow" do
+    let(:source) { "See #{blob.to_global_id}/#{Base64.strict_encode64(variation.to_json)}" }
+    let(:blob) { editor_image_blob(organization) }
+
+    {
+      "an unsafe transformation" => { "instance_eval" => "1", "format" => "png" },
+      "an unsupported format" => { format: "html" },
+      "an oversized dimension" => { resize_to_limit: [100, 99_999] },
+      "an incomplete resize_and_pad dimension" => { resize_and_pad: [100, nil] }
+    }.each do |description, unsafe|
+      context "with #{description}" do
+        let(:variation) { unsafe }
+
+        it "shows the blob as it is" do
+          expect(rendered).to include("/rails/active_storage/disk/").and include(blob.filename.to_s)
+          expect(rendered).not_to include("/rails/active_storage/representations/")
+        end
+      end
+    end
+  end
+
+  context "with a variation of a blob that is not an image" do
+    let(:source) { "See #{blob.to_global_id}/#{Base64.strict_encode64({ format: "png", resize_to_limit: [100, 100] }.to_json)}" }
+    let(:blob) { attachment_blob(organization) }
+
+    it "shows the blob as it is" do
+      expect(rendered).to include("/rails/active_storage/disk/").and include(blob.filename.to_s)
+      expect(rendered).not_to include("/rails/active_storage/representations/")
+    end
+  end
+
   context "with the image of a processed variant of an editor image" do
     let(:blob) { create(:editor_image, organization: image_organization).file.blob.variant(resize_to_fit: [100, 100]).processed.image.blob }
 

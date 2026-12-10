@@ -68,6 +68,10 @@ module DecidimCfjBlobRendererScope
     raise Hidden unless record
     return record.url if record.is_a?(Decidim::Attachment) && record.private_download_required?
 
+    # The variation comes from the content, so apply only the transformations
+    # that DecidimCfjBlobVariation allows, or show the blob as it is.
+    variation = DecidimCfjBlobVariation.normalize_hash(variation) if variation
+    variation = nil unless blob.try(:variable?)
     super
   end
 
