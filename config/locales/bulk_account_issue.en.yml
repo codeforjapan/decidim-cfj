@@ -45,6 +45,7 @@ en:
             form:
               admin_count: Admins (with admin rights on this space)
               explanation: At most %{max} accounts can be issued at once. When done, a result CSV with the credentials (password and furigana) is downloaded.
+              issuing: Issuing…
               participant_count: Participants
               submit: Issue accounts
               title: How many accounts
