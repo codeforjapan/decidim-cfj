@@ -4,7 +4,7 @@ FROM ruby:3.4.13-slim-trixie
 
 # Debian のセキュリティ更新を入れるときは、この値を変えて apt の層を作り直す。
 # 変えないと、GitHub Actions のビルドのキャッシュで古いパッケージが使い回される。
-ARG APT_REFRESH=2026-12-07
+ARG APT_REFRESH=2026-12-10
 
 # for build-dep
 RUN  echo "apt refresh: ${APT_REFRESH}" && \
