@@ -13,7 +13,10 @@ RSpec.describe "Redirect to the path with the locale" do
     "/meetings/$%7Blink%7D" => "/meetings/%24%7Blink%7D",
     "/processes/a%20b" => "/processes/a%20b",
     "/meetings/a%22b" => "/meetings/a%22b",
-    "/meetings/a%25b" => "/meetings/a%25b"
+    "/meetings/a%25b" => "/meetings/a%25b",
+    "/meetings/a%3Fb" => "/meetings/a%3Fb",
+    "/profiles/#{ERB::Util.url_encode("日本語")}" => "/profiles/#{ERB::Util.url_encode("日本語")}",
+    "/admin/a%7Bb" => "/admin/a%7Bb"
   }.each do |path, destination|
     it "redirects #{path} to #{destination} with the locale" do
       get path
