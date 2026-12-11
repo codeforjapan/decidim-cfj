@@ -1,5 +1,12 @@
 # Change Log
 
+## [1.23.1](https://github.com/codeforjapan/decidim-cfj/compare/v1.23.0...v1.23.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* 本文の画像の変換の指定を、本家の BlobVariation と同じ範囲に限る ([#1026](https://github.com/codeforjapan/decidim-cfj/issues/1026)) ([2d6f311](https://github.com/codeforjapan/decidim-cfj/commit/2d6f31131d00219fe84bfc8a0d7bee6654fe307e))
+
 ## [1.23.0](https://github.com/codeforjapan/decidim-cfj/compare/v1.22.6...v1.23.0) (2026-12-10)
 
 
