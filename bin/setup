@@ -20,10 +20,7 @@ chdir APP_ROOT do
   system("bundle check") || system!("bundle install")
 
   # Install JavaScript dependencies
-  system! "bin/yarn"
-
-  # Install JavaScript dependencies if using Yarn
-  # system('bin/yarn')
+  system! "npm ci"
 
   # puts "\n== Copying sample files =="
   # unless File.exist?('config/database.yml')

@@ -30,10 +30,7 @@ RUN  echo "apt refresh: ${APT_REFRESH}" && \
 # node install
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=node /usr/local/lib/node_modules /usr/local/lib/node_modules
-COPY --from=node /opt/yarn-* /opt/yarn
-RUN ln -s /opt/yarn/bin/yarn /usr/local/bin/yarn \
-  && ln -s /opt/yarn/bin/yarn /usr/local/bin/yarnpkg \
-  && ln -s /usr/local/bin/node /usr/local/bin/nodejs \
+RUN ln -s /usr/local/bin/node /usr/local/bin/nodejs \
   && ln -s /usr/local/lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm
 
 ARG RAILS_ENV="production"
@@ -71,9 +68,9 @@ RUN cp ./entrypoint /usr/bin/entrypoint \
     && chmod +x /usr/bin/entrypoint \
     && chmod -R +x ./bin/
 
-RUN yarn install \
+RUN npm ci \
     && SKIP_REDIS_SETUP=true ./bin/rails assets:precompile \
-    && yarn cache clean
+    && npm cache clean --force
 
 ENTRYPOINT ["entrypoint"]
 
