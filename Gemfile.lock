@@ -38,7 +38,7 @@ GIT
 
 GIT
   remote: https://github.com/codeforjapan/decidim-module-term_customizer.git
-  revision: 9f2c62e659063aac3ac4e1da16a5c47617cf9fb0
+  revision: 920dc9b94d97154cf307a4c0f6cff92c9ac9a3fc
   branch: 032-ja
   specs:
     decidim-term_customizer (0.32.0)
@@ -1151,7 +1151,7 @@ DEPENDENCIES
   zip-zip
 
 RUBY VERSION
-   ruby 3.4.13p195
+   ruby 3.4.12p148
 
 BUNDLED WITH
    2.6.9
