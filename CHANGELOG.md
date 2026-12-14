@@ -1,5 +1,13 @@
 # Change Log
 
+## [1.23.2](https://github.com/codeforjapan/decidim-cfj/compare/v1.23.1...v1.23.2) (2026-12-14)
+
+
+### Bug Fixes
+
+* update Rails to 8.1.4.1 ([#1002](https://github.com/codeforjapan/decidim-cfj/issues/1002)) ([f2bcca6](https://github.com/codeforjapan/decidim-cfj/commit/f2bcca66a6e21426d81e61e2a7e3c776befc2648))
+* 言語付きの URL への転送で、パスの記号をエスケープして 500 にならないようにする ([#1029](https://github.com/codeforjapan/decidim-cfj/issues/1029)) ([993c43d](https://github.com/codeforjapan/decidim-cfj/commit/993c43d5a24c4351525eaba8c8e441b8f2ac4c98))
+
 ## [1.23.1](https://github.com/codeforjapan/decidim-cfj/compare/v1.23.0...v1.23.1) (2026-12-11)
 
 
