@@ -2,7 +2,7 @@
 
 source "https://rubygems.org"
 
-ruby RUBY_VERSION
+ruby file: ".ruby-version"
 
 gem "decidim", "0.32.3"
 

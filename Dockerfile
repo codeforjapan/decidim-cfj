@@ -48,7 +48,7 @@ ENV LANG=C.UTF-8 \
 
 WORKDIR $APP_HOME
 
-COPY Gemfile Gemfile.lock ./
+COPY Gemfile Gemfile.lock .ruby-version ./
 
 COPY omniauth-line_login /app/omniauth-line_login
 COPY decidim-user_extension /app/decidim-user_extension
