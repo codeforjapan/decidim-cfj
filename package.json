@@ -50,7 +50,7 @@
     "@babel/preset-react": "^7.26.3",
     "@decidim/dev": "^0.32.2",
     "@decidim/eslint-config": "^0.32.2",
-    "@decidim/prettier-config": "^0.32.2",
+    "@decidim/prettier-config": "^0.32.3",
     "@decidim/stylelint-config": "^0.32.2",
     "@tarekraafat/autocomplete.js": "^10.2.9",
     "babel-jest": "^29.7.0",
