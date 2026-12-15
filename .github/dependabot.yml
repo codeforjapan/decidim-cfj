@@ -38,6 +38,10 @@ updates:
         update-types:
           - "minor"
           - "patch"
+    # Pinned by @decidim/core; bump together with decidim.
+    ignore:
+      - dependency-name: "tom-select"
+      - dependency-name: "@tarekraafat/autocomplete.js"
 
   # GitHub Actions
   - package-ecosystem: "github-actions"
