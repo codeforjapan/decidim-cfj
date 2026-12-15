@@ -4,7 +4,7 @@
 # which live outside the app, can resolve npm packages. Shakapacker also
 # watches every additional path to tell whether the packs are stale, which
 # means hashing about 60,000 files in node_modules on each check. Changes there
-# come from yarn.lock and package.json, which are watched anyway.
+# come from package-lock.json and package.json, which are watched anyway.
 module ShakapackerWatchedPathsWithoutNodeModules
   private
 
