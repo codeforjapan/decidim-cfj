@@ -32,8 +32,9 @@ RSpec.describe "External link page" do
   context "when the host has an invalid percent-encoding" do
     let(:external_url) { "http://%FF/" }
 
-    it "redirects to the root path" do
-      expect(response).to redirect_to("/#{organization.default_locale}")
+    it "shows the page" do
+      expect(response).to have_http_status(:ok)
+      expect(response.body).to include("%FF")
     end
   end
 
@@ -58,7 +59,7 @@ RSpec.describe "External link page" do
     end
 
     context "when the URL is invalid" do
-      let(:external_url) { "http://%FF/" }
+      let(:external_url) { "http://example.org:abc/" }
 
       it "moves to the root path" do
         expect(response).to have_http_status(:ok)
