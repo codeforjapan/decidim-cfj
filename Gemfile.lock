@@ -29,7 +29,7 @@ GIT
 
 GIT
   remote: https://github.com/codeforjapan/decidim-module-navigation_maps.git
-  revision: 313e2fc358223ab456ca87187ee2c23ee93f8538
+  revision: 2716b7032f380eba016e9fe0f03c279b062dee7d
   branch: upgrade-0.32-2026-09-14
   specs:
     decidim-navigation_maps (1.9.0)
