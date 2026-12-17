@@ -1,5 +1,14 @@
 # Change Log
 
+## [1.23.3](https://github.com/codeforjapan/decidim-cfj/compare/v1.23.2...v1.23.3) (2026-12-17)
+
+
+### Bug Fixes
+
+* refuse participatory text .odt files with unsafe entries ([#1058](https://github.com/codeforjapan/decidim-cfj/issues/1058)) ([411b567](https://github.com/codeforjapan/decidim-cfj/commit/411b56724a6c2339039d4df3e47019707d614d5e))
+* ツールチップと会議の埋め込みの XSS を本家の修正の写しで防ぐ ([#1051](https://github.com/codeforjapan/decidim-cfj/issues/1051)) ([e38f271](https://github.com/codeforjapan/decidim-cfj/commit/e38f271d39eed852f0af5903d7a23fa0981176be))
+* 地図の区域の形の変更が保存されない問題を直した navigation_maps に上げる ([#1057](https://github.com/codeforjapan/decidim-cfj/issues/1057)) ([389b92b](https://github.com/codeforjapan/decidim-cfj/commit/389b92b7f0376907d21820a95188b49dce297875))
+
 ## [1.23.2](https://github.com/codeforjapan/decidim-cfj/compare/v1.23.1...v1.23.2) (2026-12-14)
 
 
