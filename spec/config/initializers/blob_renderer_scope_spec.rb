@@ -185,6 +185,85 @@ RSpec.describe "BlobRenderer scope" do
     end
   end
 
+  context "when rendering for the editor" do
+    subject(:rendered) { Decidim::ContentRenderers::BlobRenderer.new(source).render(editor: true) }
+
+    let(:saved) { Decidim::ContentParsers::BlobParser.new(rendered, {}).rewrite }
+    let(:saved_variation) { ActiveSupport::JSON.decode(Base64.strict_decode64(saved[%r{Blob/\d+/([\w=-]+)}, 1])) }
+    let(:blob) { create(:editor_image, organization: image_organization).file.blob }
+    let(:image_organization) { organization }
+    let(:variation) { { resize_to_fit: [100, 100] } }
+    let(:source) { %(<img src="#{blob.to_global_id}">) }
+
+    it "passes a URL that is saved as the same reference" do
+      expect(rendered).to include(%(src="/rails/active_storage/blobs/redirect/))
+      expect(saved).to eq(source)
+    end
+
+    context "when the URLs of the application expire soon" do
+      before { allow(ActiveStorage).to receive(:urls_expire_in).and_return(60) }
+
+      it "passes a URL that is saved as the same reference after that time" do
+        rendered
+
+        travel_to(10.minutes.from_now) { expect(saved).to eq(source) }
+      end
+    end
+
+    context "with a variation whose variant is not processed" do
+      let(:source) { %(<img src="#{blob.to_global_id}/#{Base64.strict_encode64(variation.to_json)}">) }
+
+      it "passes a URL that is saved as the blob and the variation" do
+        expect(rendered).to include(%(src="/rails/active_storage/representations/redirect/))
+        expect(saved).to start_with(%(<img src="#{blob.to_global_id}/))
+        expect(saved_variation).to include("resize_to_fit" => [100, 100])
+      end
+    end
+
+    context "with a variation whose variant is processed" do
+      let(:source) { %(<img src="#{blob.to_global_id}/#{Base64.strict_encode64(variation.to_json)}">) }
+
+      before { blob.variant(variation).processed }
+
+      it "passes a URL that is saved as the blob and the variation" do
+        expect(rendered).to include(%(src="/rails/active_storage/representations/redirect/))
+        expect(saved).to start_with(%(<img src="#{blob.to_global_id}/))
+        expect(saved_variation).to include("resize_to_fit" => [100, 100])
+      end
+
+      it "saves the same reference again" do
+        again = Decidim::ContentRenderers::BlobRenderer.new(saved).render(editor: true)
+
+        expect(Decidim::ContentParsers::BlobParser.new(again, {}).rewrite).to eq(saved)
+      end
+    end
+
+    context "with the image of a processed variant" do
+      let(:source) { %(<img src="#{blob.variant(variation).processed.image.blob.to_global_id}">) }
+
+      it "passes a URL that is saved as the same reference" do
+        expect(rendered).to include(%(src="/rails/active_storage/blobs/redirect/))
+        expect(saved).to eq(source)
+      end
+    end
+
+    context "with an editor image of another organization" do
+      let(:image_organization) { other_organization }
+
+      it { is_expected.to eq(source) }
+    end
+
+    context "with an attachment of a restricted space" do
+      let(:blob) do
+        process = create(:participatory_process, :restricted, organization:)
+        Decidim::Attachment.create!(attached_to: process, title: { en: "Doc" }, description: { en: "Doc" }, file: pdf, content_type: "application/pdf").file.blob
+      end
+      let(:source) { %(<a href="#{blob.to_global_id}">document</a>) }
+
+      it { is_expected.to include("/private_downloads/") }
+    end
+  end
+
   context "with an Awesome editor image" do
     let(:blob) { create(:awesome_editor_image, organization: image_organization).file.blob }
 
@@ -320,6 +399,44 @@ RSpec.describe "BlobRenderer scope" do
       Decidim::ParticipatoryProcesses::Admin::UpdateParticipatoryProcess.call(form, process)
 
       expect(process.reload.read_attribute(:description)["en"]).to eq(description)
+    end
+  end
+
+  context "with a processed variation in the process being edited" do
+    subject(:form) do
+      Decidim::ParticipatoryProcesses::Admin::ParticipatoryProcessForm.from_model(process).with_context(current_organization: organization, process_id: process.id)
+    end
+
+    let(:process) { create(:participatory_process, :unpublished, organization:) }
+    let(:blob) { create(:editor_image, organization:).file.blob }
+    let(:variation) { { format: "jpeg", resize_to_fit: [100, 100] } }
+    let(:description) { %(<p><img src="#{blob.to_global_id}/#{Base64.strict_encode64(variation.to_json)}" alt="one"></p>) }
+
+    before do
+      blob.variant(variation).processed
+      process.update!(description: { en: description })
+    end
+
+    it "passes the representation to the editor and keeps the reference when the form is saved" do
+      expect(form.description["en"]).to include(%(src="/rails/active_storage/representations/redirect/))
+      expect { Decidim::ParticipatoryProcesses::Admin::UpdateParticipatoryProcess.call(form, process) }.to broadcast(:ok)
+
+      expect(process.reload.read_attribute(:description)["en"]).to eq(description)
+    end
+  end
+
+  context "with a processed variation in content for a plain text area" do
+    subject(:rendered) { Decidim::ResourcePresenter.new(organization).plain_locales({ "en" => source }, false) }
+
+    let(:blob) { create(:editor_image, organization:).file.blob }
+    let(:variation) { { format: "jpeg", resize_to_fit: [100, 100] } }
+    let(:source) { %(<p><img src="#{blob.to_global_id}/#{Base64.strict_encode64(variation.to_json)}" alt="one"></p>) }
+
+    before { blob.variant(variation).processed }
+
+    it "passes a URL that is saved as the same reference" do
+      expect(rendered).to include(%(src="/rails/active_storage/representations/redirect/))
+      expect(Decidim::ContentParsers::BlobParser.new(rendered, {}).rewrite).to eq(source)
     end
   end
 
