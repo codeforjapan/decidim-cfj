@@ -62,7 +62,14 @@ module Decidim
     end
 
     # "<" は CSS の文字列の外では使えないので、エスケープしても意味は変わらない。</style> で抜け出させない。
+    # 作り直した CSS は読み直すと別の形になりうる（コメントを外すと前後の字句がつながるなど）。
+    # 読み直しても変わらないものだけを使い、変わるなら丸ごと捨てる。
     def clean_css(css)
+      cleaned = clean_css_once(css)
+      cleaned == clean_css_once(cleaned) ? cleaned : ""
+    end
+
+    def clean_css_once(css)
       tree = Crass.parse(css, preserve_comments: false)
       Crass::Parser.stringify(clean_rules(tree)).gsub("<") { "\\3c " }
     end

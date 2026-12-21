@@ -68,6 +68,27 @@ module Decidim
         end
       end
 
+      context "when comments split a function name" do
+        let(:html) { %(<style>.a{background:u/**/rl(http://example.org/a.png)} .b{background:ima/**/ge-set("http://example.org/b.png" 1x)} .c{color:red}</style>) }
+
+        it "does not join them into a URL" do
+          expect(style).not_to match(/url\(\s*["']?http:/i)
+          expect(style).not_to match(/image-set\(/i)
+        end
+      end
+
+      context "when the cleaned CSS would change when read again" do
+        let(:html) { %(<style>.a{color:red}</style>) }
+
+        before do
+          allow_any_instance_of(Decidim::HtmlContentBlockScrubber).to receive(:clean_css_once).and_return(".a{color:red}", ".a{color:blue}") # rubocop:disable RSpec/AnyInstance
+        end
+
+        it "drops the whole stylesheet" do
+          expect(style).to eq("")
+        end
+      end
+
       context "when the CSS tries to close the style element" do
         let(:html) { %(<style>.a { content: "\\3c/style><img src=x onerror=alert(1)>"; }</style><style>.b{}</style>) }
 
