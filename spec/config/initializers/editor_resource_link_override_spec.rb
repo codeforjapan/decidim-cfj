@@ -65,6 +65,38 @@ describe "Editor resource link override" do
     end
   end
 
+  describe "別の組織のリソースのgidの場合" do
+    let(:html) { %(<a href="#{proposal_gid}">x</a>) }
+
+    before { DecidimCfjBlobRendererScope::Current.organization = create(:organization) }
+
+    after { DecidimCfjBlobRendererScope::Current.reset }
+
+    it "そのままgidを残す" do
+      expect(rewrite).to eq(html)
+    end
+
+    describe "公開画面向けの場合" do
+      subject(:rewrite) { DecidimCfjEditorResourceLink.rewrite(html, public_only: true) }
+
+      it "そのままgidを残す" do
+        expect(rewrite).to eq(html)
+      end
+    end
+  end
+
+  describe "同じ組織のリソースのgidの場合" do
+    let(:html) { %(<a href="#{proposal_gid}">x</a>) }
+
+    before { DecidimCfjBlobRendererScope::Current.organization = organization }
+
+    after { DecidimCfjBlobRendererScope::Current.reset }
+
+    it "URLにする" do
+      expect(rewrite).to include(%(href="#{proposal_url}"))
+    end
+  end
+
   describe "公開されていないリソースの gid" do
     let(:html) { %(<a href="#{target.to_global_id}">x</a>) }
     let(:target) { create(:proposal, :hidden, component:) }

@@ -6,10 +6,16 @@ module DecidimCfjContentReferencesScope
   # The record of a GlobalID, when the reference is rendered.
   def self.resource(gid)
     record = GlobalID::Locator.locate(gid)
+    record if in_organization?(record)
+  end
+
+  # Whether the record belongs to the organization content is rendered for.
+  def self.in_organization?(record)
+    return false if record.nil?
+
     organization = DecidimCfjBlobRendererScope::Current.organization
     owner = record.try(:organization)
-
-    record if organization.nil? || owner.nil? || owner == organization
+    organization.nil? || owner.nil? || owner == organization
   end
 
   module MentionResource
