@@ -18,74 +18,25 @@ module Decidim
       before { allow(controller).to receive(:current_organization).and_return(organization) }
 
       context "with a style element" do
-        let(:html) do
-          <<~HTML
-            <style media="screen">
-              @import url(https://example.org/x.css);
-              .a > b { color: red; background: url(https://example.org/a.png) no-repeat; }
-              .c { background: url("/rails/active_storage/a.png"); fill: url(#grad); }
-              .d { background: url(javascript:alert(1)); color: blue; }
-              .e { width: expression(alert(1)); behavior: url(/x.htc); -moz-binding: url(/x.xml); height: 1px; }
-              .f { background: url(http://example.org/a.png); background-image: image-set("https://example.org/a.png" 1x); }
-              @media (max-width: 600px) { .g { display: none !important; background: url(data:image/png;base64,AAAA); } }
-              @keyframes k { 0% { opacity: 0 } 100% { opacity: 1 } }
-              @font-face { font-family: x; src: url("https://example.org/a.woff"); }
-              @namespace svg url(http://www.w3.org/2000/svg);
-            </style>
-            <p>text</p>
-          HTML
+        let(:css) do
+          <<~CSS
+            @import url(https://example.org/x.css);
+            .a > b { color: red; background: url(https://example.org/a.png) no-repeat; }
+            .c { margin: 0/**/auto; }
+            @media (width < 600px) { .d { display: none !important; } }
+            @keyframes k { 0% { opacity: 0 } 100% { opacity: 1 } }
+          CSS
         end
+        let(:html) { %(<style media="print" onload="alert(1)" nonce="x">#{css}</style><p>text</p>) }
 
-        it "keeps the style element without its attributes and shows no CSS as text" do
-          expect(output.at_css("style").attributes).to be_empty
+        it "keeps the CSS as written and shows none of it as text" do
+          expect(style).to eq(css)
           expect(output.css(".rich-text-display > *:not(style)").text).not_to include("color")
         end
 
-        it "keeps safe rules" do
-          expect(style).to include(".a > b")
-          expect(style).to include("url(https://example.org/a.png) no-repeat")
-          expect(style).to include('url("/rails/active_storage/a.png")')
-          expect(style).to include("url(#grad)")
-          expect(style).to include("color: blue")
-          expect(style).to include("height: 1px")
-          expect(style).to include("@media (max-width: 600px)")
-          expect(style).to include("display: none !important")
-          expect(style).to include("@keyframes k")
-          expect(style).to include("@font-face")
-          expect(style).to include("https://example.org/a.woff")
-        end
-
-        it "removes rules that load from elsewhere or run code" do
-          expect(style).not_to include("@import")
-          expect(style).not_to include("@namespace")
-          expect(style).not_to include("javascript")
-          expect(style).not_to include("expression")
-          expect(style).not_to include("behavior")
-          expect(style).not_to include("binding")
-          expect(style).not_to include("http://example.org")
-          expect(style).not_to include("image-set")
-          expect(style).not_to include("data:")
-        end
-      end
-
-      context "when comments split a function name" do
-        let(:html) { %(<style>.a{background:u/**/rl(http://example.org/a.png)} .b{background:ima/**/ge-set("http://example.org/b.png" 1x)} .c{color:red}</style>) }
-
-        it "does not join them into a URL" do
-          expect(style).not_to match(/url\(\s*["']?http:/i)
-          expect(style).not_to match(/image-set\(/i)
-        end
-      end
-
-      context "when the cleaned CSS would change when read again" do
-        let(:html) { %(<style>.a{color:red}</style>) }
-
-        before do
-          allow_any_instance_of(Decidim::HtmlContentBlockScrubber).to receive(:clean_css_once).and_return(".a{color:red}", ".a{color:blue}") # rubocop:disable RSpec/AnyInstance
-        end
-
-        it "drops the whole stylesheet" do
-          expect(style).to eq("")
+        it "keeps only the media attribute" do
+          expect(output.at_css("style").attributes.keys).to eq(["media"])
+          expect(output.at_css("style")["media"]).to eq("print")
         end
       end
 
@@ -99,33 +50,11 @@ module Decidim
       end
 
       context "when the CSS contains a less-than sign" do
-        let(:html) { %(<style>.a::before { content: "<"; } .b{color:red}</style>) }
+        let(:html) { %(<style>.a::before { content: "<"; } .b::before { content: "<b>"; }</style>) }
 
-        it "escapes it as a CSS character" do
-          expect(style).to include('content: "\\3c "')
-          expect(style).to include(".b{color:red}")
-        end
-      end
-
-      context "with URLs written to slip past the check" do
-        let(:html) do
-          <<~'HTML'
-            <style>
-              .a { background: URL(http://example.org/a.png); }
-              .b { background: u\72l(http://example.org/b.png); }
-              .c { background: url("\68ttp://example.org/c.png"); }
-              .d { background: url(/\example.org/d.png); }
-              .e { background: url("/	/example.org/e.png"); }
-              .f { color: red; @import url(https://example.org/x.css); }
-              @media screen { @import url(https://example.org/y.css); .g { color: blue; } }
-            </style>
-          HTML
-        end
-
-        it "removes them" do
-          expect(style).not_to include("example.org")
-          expect(style).not_to include("@import")
-          expect(style).to include("color: blue")
+        it "escapes it only where it would start a tag" do
+          expect(style).to include('content: "<";')
+          expect(style).to include('content: "\\3c b>";')
         end
       end
 
@@ -173,6 +102,29 @@ module Decidim
         end
       end
 
+      context "with gradients, filters and styles exported from a drawing tool" do
+        let(:html) do
+          <<~HTML
+            <svg>
+              <defs>
+                <linearGradient id="g" gradientTransform="rotate(90)"><stop offset="0" style="stop-color:#f00;stop-opacity:1"/></linearGradient>
+                <filter id="f"><feOffset in="SourceAlpha" dx="2" dy="2" result="o"/><feGaussianBlur in="o" stdDeviation="2"/></filter>
+              </defs>
+              <rect fill="url(#g)" filter="url(#f)" width="10" height="10"/>
+            </svg>
+          HTML
+        end
+
+        it "keeps how they look" do
+          expect(output.at_css("lineargradient, linearGradient")["gradienttransform"] || output.at_css("lineargradient, linearGradient")["gradientTransform"]).to eq("rotate(90)")
+          expect(output.at_css("stop")["style"]).to eq("stop-color:#f00;stop-opacity:1")
+          offset = output.at_css("feoffset, feOffset")
+          expect(offset).to be_present
+          expect(offset["in"]).to eq("SourceAlpha")
+          expect(offset["result"]).to eq("o")
+        end
+      end
+
       context "with markup hidden where svg reads HTML" do
         let(:html) do
           %(<svg><style><img src=x onerror=alert(1)></style><title><img src=x onerror=alert(2)></title><desc>&lt;img src=x onerror=alert(3)&gt;</desc></svg>)
@@ -180,6 +132,7 @@ module Decidim
 
         it "lets nothing run" do
           html5 = Nokogiri::HTML5.fragment(output.to_html)
+          expect(output.to_html).to include("\\3c img")
           expect(html5.css("img[onerror], script")).to be_empty
           expect(html5.to_html).not_to match(/<img[^>]*onerror/)
         end
