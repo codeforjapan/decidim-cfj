@@ -52,10 +52,20 @@ module DecidimCfjBlobRendererScope
     return false if record.is_a?(Decidim::Attachment) && space_of(record.attached_to).nil?
 
     owner = record.organization
-    owner.present? && (organization.nil? || owner == organization)
+    return false unless owner.present? && (organization.nil? || owner == organization)
+
+    !record.is_a?(Decidim::Attachment) || attachment_visible?(record)
   rescue NameError, ActiveRecord::RecordNotFound => e
     Rails.logger.warn("[blob_renderer_scope] #{record.class.name}##{record.id} is not shown (#{e.class})")
     false
+  end
+
+  # An attachment is shown like the record it is attached to. The private
+  # download checks the user on its own.
+  def self.attachment_visible?(attachment)
+    return DecidimCfjContentVisibility.published_and_not_hidden?(attachment) if attachment.private_download_required?
+
+    DecidimCfjContentVisibility.visible?(attachment)
   end
 
   # The participatory space an attachment belongs to, directly or through a
