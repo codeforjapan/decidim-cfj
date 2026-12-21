@@ -83,7 +83,7 @@ module DecidimCfjEditorResourceLink
     return if public_only && PUBLIC_MODELS.exclude?(global_id.model_name)
 
     resource = GlobalID::Locator.locate(global_id)
-    return if resource.blank?
+    return unless in_current_organization?(resource)
     return if public_only && !publicly_visible?(resource)
 
     Decidim::ResourceLocatorPresenter.new(resource).url
@@ -91,6 +91,16 @@ module DecidimCfjEditorResourceLink
     # locate の失敗(RecordNotFound など)も、ルーティングを引けない種別も、
     # ここでは同じく「戻せなかった」として扱う。エディタを開けなくする方が害が大きい。
     nil
+  end
+
+  # The organization of the resource is checked, as decidim/decidim#18228
+  # does for the references in the text.
+  def in_current_organization?(resource)
+    return false if resource.blank?
+
+    organization = DecidimCfjBlobRendererScope::Current.organization
+    owner = resource.try(:organization)
+    organization.nil? || owner.nil? || owner == organization
   end
 
   # Same conditions as ResourceParser#find_resource_by_id plus the resource's own visibility
