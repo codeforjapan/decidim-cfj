@@ -1,0 +1,7 @@
+---
+en:
+  activemodel:
+    attributes:
+      proposal_answer_template:
+        component_constraint: Component
+        proposal_state_id: State

@@ -434,6 +434,9 @@ GEM
       devise (>= 4.7, < 6.0)
       devise-i18n (~> 1.2)
       devise_invitable (~> 2.0, >= 2.0.9)
+    decidim-templates (0.32.3)
+      decidim-core (= 0.32.3)
+      decidim-forms (= 0.32.3)
     decidim-verifications (0.32.3)
       decidim-core (= 0.32.3)
     declarative-builder (0.2.0)
@@ -1117,6 +1120,7 @@ DEPENDENCIES
   decidim-dev (= 0.32.3)
   decidim-navigation_maps!
   decidim-polis!
+  decidim-templates (= 0.32.3)
   decidim-term_customizer!
   decidim-user_extension!
   deface

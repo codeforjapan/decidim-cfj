@@ -1,0 +1,7 @@
+---
+ja:
+  activemodel:
+    attributes:
+      proposal_answer_template:
+        component_constraint: 対象の指定
+        proposal_state_id: 状態

@@ -5,6 +5,7 @@ source "https://rubygems.org"
 ruby file: ".ruby-version"
 
 gem "decidim", "0.32.3"
+gem "decidim-templates", "0.32.3"
 
 # 上流 decidim-ice は 0.32 対応を main に入れたが release/0.32-stable は無いため、fork のブランチを使う。
 gem "decidim-decidim_awesome", git: "https://github.com/codeforjapan/decidim-module-decidim_awesome.git", branch: "release/0.32-stable"
