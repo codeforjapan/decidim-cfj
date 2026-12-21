@@ -10,7 +10,7 @@ module DecidimCfjBlobRendererScope
   class Hidden < StandardError; end
 
   class Current < ActiveSupport::CurrentAttributes
-    attribute :organization
+    attribute :organization, :editor
   end
 
   class Middleware
@@ -22,6 +22,15 @@ module DecidimCfjBlobRendererScope
       Current.organization = env["decidim.current_organization"]
       @app.call(env)
     end
+  end
+
+  # Renders for the editor where the caller does not pass the option.
+  def self.for_editor
+    previous = Current.editor
+    Current.editor = true
+    yield
+  ensure
+    Current.editor = previous
   end
 
   def self.record_for(blob, organization)
@@ -58,6 +67,13 @@ module DecidimCfjBlobRendererScope
     resource.try(:component)&.participatory_space
   end
 
+  # The editor gets URLs that BlobParser turns back into the same references
+  # when the content is saved.
+  def render(options = nil)
+    @cfj_editor = Current.editor || (options.is_a?(Hash) && options[:editor].present?)
+    super
+  end
+
   protected
 
   def blob_url(blob, variation = nil)
@@ -72,7 +88,20 @@ module DecidimCfjBlobRendererScope
     # that DecidimCfjBlobVariation allows, or show the blob as it is.
     variation = DecidimCfjBlobVariation.normalize_hash(variation) if variation
     variation = nil unless blob.try(:variable?)
+    # The URL of a processed variant is the one of its image, which is saved
+    # as that image, without the blob it was made from and the variation.
+    return editor_blob_url(blob, variation) if @cfj_editor
+
     super
+  end
+
+  # A Rails URL that is valid as long as the storage URL it replaces. The
+  # lifetime configured for Rails URLs can be shorter than an editing session.
+  def editor_blob_url(blob, variation)
+    options = { only_path: true, expires_in: ActiveStorage.service_urls_expire_in }
+    return routes.rails_blob_url(blob, **options) unless variation
+
+    routes.rails_representation_url(blob.variant(variation), **options)
   end
 
   private
@@ -86,8 +115,16 @@ module DecidimCfjBlobRendererScope
   end
 end
 
+# The content of a plain text area is saved like the one of the editor.
+module DecidimCfjBlobRendererEditorPlainLocales
+  def plain_locales(data, all_locales)
+    DecidimCfjBlobRendererScope.for_editor { super }
+  end
+end
+
 Rails.application.config.middleware.use DecidimCfjBlobRendererScope::Middleware
 
 Rails.application.config.to_prepare do
   Decidim::ContentRenderers::BlobRenderer.prepend(DecidimCfjBlobRendererScope)
+  Decidim::ResourcePresenter.prepend(DecidimCfjBlobRendererEditorPlainLocales)
 end
