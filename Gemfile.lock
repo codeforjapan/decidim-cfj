@@ -592,7 +592,6 @@ GEM
     html-pipeline (3.2.4)
       selma (~> 0.4)
       zeitwerk (~> 2.5)
-    htmlentities (4.4.2)
     i18n (1.15.2)
       concurrent-ruby (~> 1.0)
     i18n-tasks (1.1.2)
@@ -777,10 +776,9 @@ GEM
     polyglot (0.3.5)
     pp (0.6.4)
       prettyprint
-    premailer (1.30.0)
+    premailer (1.35.0)
       addressable
-      css_parser (>= 1.19.0)
-      htmlentities (>= 4.0.0)
+      css_parser (>= 3.1.0)
     premailer-rails (1.12.0)
       actionmailer (>= 3)
       net-smtp
