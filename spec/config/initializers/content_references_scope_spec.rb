@@ -45,6 +45,14 @@ describe "References in content" do
     end
   end
 
+  describe "to a proposal that does not exist" do
+    subject(:rendered) { Decidim::ContentRenderers::MentionResourceRenderer.new(content).render(plain: true) }
+
+    let(:content) { "See gid://decidim-app/Decidim::Proposals::Proposal/999999" }
+
+    it { is_expected.to eq("See ") }
+  end
+
   describe "to a meeting" do
     let(:content) { "See #{meeting.to_global_id}" }
     let(:meeting) { create(:meeting, :published, component: create(:meeting_component, participatory_space: process), title: { en: "The title" }) }
@@ -87,5 +95,13 @@ describe "References in content" do
         it { is_expected.to eq("Hi ") }
       end
     end
+  end
+
+  describe "to a user that does not exist" do
+    subject(:rendered) { Decidim::ContentRenderers::UserRenderer.new(content).render(plain: true) }
+
+    let(:content) { "Hi gid://decidim-app/Decidim::User/999999" }
+
+    it { is_expected.to eq("Hi ") }
   end
 end

@@ -35,6 +35,8 @@ module DecidimCfjContentReferencesScope
       text.gsub(self.class::GLOBAL_ID_REGEX) do |resource_gid|
         resource = DecidimCfjContentReferencesScope.resource(resource_gid)
         resource ? presenter_for(resource).title : ""
+      rescue ActiveRecord::RecordNotFound
+        ""
       end
     end
   end
@@ -56,6 +58,8 @@ module DecidimCfjContentReferencesScope
       text.gsub(self.class::GLOBAL_ID_REGEX) do |user_gid|
         user = DecidimCfjContentReferencesScope.resource(user_gid)
         user ? presenter_for(user).nickname : ""
+      rescue ActiveRecord::RecordNotFound
+        ""
       end
     end
   end
