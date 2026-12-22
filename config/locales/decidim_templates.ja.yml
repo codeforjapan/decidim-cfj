@@ -1,0 +1,13 @@
+---
+ja:
+  activemodel:
+    attributes:
+      proposal_answer_template:
+        component_constraint: 対象の指定
+        proposal_state_id: 内部状態
+  decidim:
+    templates:
+      admin:
+        proposal_answer_templates:
+          index:
+            component_constraint: 対象の指定
