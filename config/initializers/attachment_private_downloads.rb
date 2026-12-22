@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
-# Serves the files attached to a response to a questionnaire through the
-# private download, as decidim/decidim#18228 does.
+# Serves the files attached to a response to a questionnaire and to a private
+# meeting through the private download, as decidim/decidim#18228 does.
 module DecidimCfjAttachmentPrivateDownload
   # host - The host for an absolute URL, which is needed outside a request,
   #        such as in the files that are exported.
@@ -62,6 +62,29 @@ module DecidimCfjResponsePrivateDownload
   end
 end
 
+module DecidimCfjMeetingPrivateDownload
+  def private_download_required?
+    private_meeting? && !transparent?
+  end
+
+  # The users who can visit the meeting, in a space they can take part in.
+  # The administrators and the collaborators of the space can download it even
+  # before the meeting is published.
+  def private_download_authorized?(user, requested_attachment_name)
+    return false unless requested_attachment_name.to_s == "file"
+    return false if user.blank?
+    return false unless user.organization == organization
+    return true if DecidimCfjPrivateDownloadSpace.organization_admin?(user, organization)
+    return true if DecidimCfjPrivateDownloadSpace.managed_by?(participatory_space, user, roles: [:collaborator])
+    # Meeting.visible_for accepts every meeting for a scoped admin of Decidim
+    # Awesome, whose admin? is true only while a request of the admin runs.
+    return false if user.admin?
+    return false unless can_participate_in_space?(user)
+
+    current_user_can_visit_meeting?(user)
+  end
+end
+
 # The URLs in the exported files are absolute.
 module DecidimCfjUserResponsesSerializerAttachmentUrl
   private
@@ -110,6 +133,7 @@ end
 Rails.application.config.to_prepare do
   Decidim::Attachment.prepend(DecidimCfjAttachmentPrivateDownload)
   Decidim::Forms::Response.prepend(DecidimCfjResponsePrivateDownload)
+  Decidim::Meetings::Meeting.prepend(DecidimCfjMeetingPrivateDownload)
   Decidim::Forms::UserResponsesSerializer.prepend(DecidimCfjUserResponsesSerializerAttachmentUrl)
   Decidim::Forms::DownloadYourDataUserResponsesSerializer.prepend(DecidimCfjDownloadYourDataUserResponsesSerializerAttachmentUrl)
   Decidim::Exporters::FormPDF.prepend(DecidimCfjFormPdfAttachmentUrl)
