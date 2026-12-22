@@ -16,6 +16,10 @@ describe "content_handle_locale のリソース Global ID 解決" do
   # An unresolved gid loses its href in sanitize, so check the output after it too.
   let(:sanitized) { ActionController::Base.helpers.sanitize(rendered, scrubber: Decidim::AdminInputScrubber.new) }
 
+  before { DecidimCfjBlobRendererScope::Current.organization = organization }
+
+  after { DecidimCfjBlobRendererScope::Current.reset }
+
   describe "href に入った gid" do
     let(:body) { %(<p>そして、<a href="#{proposal.to_global_id}">リンクテスト（内部）</a></p>) }
 

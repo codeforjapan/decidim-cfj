@@ -104,4 +104,23 @@ describe "References in content" do
 
     it { is_expected.to eq("Hi ") }
   end
+
+  describe "when the organization is not known" do
+    let(:proposal) { create(:proposal, component: create(:proposal_component, participatory_space: process), title: { en: "The title" }) }
+    let(:user) { create(:user, :confirmed, organization:, nickname: "the_nickname") }
+
+    before { DecidimCfjBlobRendererScope::Current.reset }
+
+    context "with a reference to a proposal" do
+      let(:content) { "See #{proposal.to_global_id}" }
+
+      it { is_expected.to eq("See ") }
+    end
+
+    context "with a reference to a user" do
+      let(:content) { "Hi #{user.to_global_id}" }
+
+      it { is_expected.to eq("Hi ") }
+    end
+  end
 end

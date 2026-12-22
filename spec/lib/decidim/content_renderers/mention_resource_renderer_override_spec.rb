@@ -14,7 +14,12 @@ describe Decidim::ContentRenderers::MentionResourceRenderer do
 
   around { |example| I18n.with_locale(:ja) { example.run } }
 
-  before { proposal.update_column(:title, { "ja" => title }) } # rubocop:disable Rails/SkipsModelValidations
+  before do
+    DecidimCfjBlobRendererScope::Current.organization = organization
+    proposal.update_column(:title, { "ja" => title }) # rubocop:disable Rails/SkipsModelValidations
+  end
+
+  after { DecidimCfjBlobRendererScope::Current.reset }
 
   context "when the title contains an ampersand" do
     let(:title) { "A & B" }
