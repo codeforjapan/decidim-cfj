@@ -16,9 +16,63 @@ describe "References in content" do
 
   describe "to a proposal" do
     let(:content) { "See #{proposal.to_global_id}" }
-    let(:proposal) { create(:proposal, component: create(:proposal_component, participatory_space: process), title: { en: "The title" }) }
+    let(:component) { create(:proposal_component, participatory_space: process) }
+    let(:proposal) { create(:proposal, component:, title: { en: "The title" }) }
 
     it { is_expected.to include("The title") }
+
+    context "when it is a draft" do
+      let(:proposal) { create(:proposal, :draft, component:, title: { en: "The title" }) }
+
+      it { is_expected.to eq("See ") }
+
+      context "when it is in an attribute" do
+        let(:content) { %(<a href="#{proposal.to_global_id}">link</a>) }
+
+        it { is_expected.to match(%r{\A<a href=""[^>]*>link</a>\z}) }
+      end
+
+      context "when it is rendered as plain text" do
+        subject(:rendered) { Decidim::ContentRenderers::MentionResourceRenderer.new(content).render(plain: true) }
+
+        it { is_expected.to eq("See ") }
+      end
+
+      context "when it is rendered for the editor" do
+        subject(:rendered) { Decidim::ContentRenderers::MentionResourceRenderer.new(content).render(editor: true) }
+
+        it "keeps the reference without the title" do
+          expect(rendered).to eq(%(See <span data-type="mentionResource" data-id="#{proposal.to_global_id}" data-label=""></span>))
+        end
+      end
+    end
+
+    context "when it is hidden" do
+      let(:proposal) { create(:proposal, :hidden, component:, title: { en: "The title" }) }
+
+      it { is_expected.to eq("See ") }
+    end
+
+    context "when its component is not published" do
+      let(:component) { create(:proposal_component, :unpublished, participatory_space: process) }
+
+      it { is_expected.to eq("See ") }
+    end
+
+    context "when its space is not published" do
+      let(:process) { create(:participatory_process, :unpublished, organization: record_organization) }
+
+      it { is_expected.to eq("See ") }
+    end
+
+    context "when its component is in the trash" do
+      before do
+        proposal
+        component.destroy!
+      end
+
+      it { is_expected.to eq("See ") }
+    end
 
     context "when it belongs to another organization" do
       let(:record_organization) { other_organization }
@@ -33,6 +87,12 @@ describe "References in content" do
 
       context "when it is rendered as plain text" do
         subject(:rendered) { Decidim::ContentRenderers::MentionResourceRenderer.new(content).render(plain: true) }
+
+        it { is_expected.to eq("See ") }
+      end
+
+      context "when it is rendered for a plain text area" do
+        subject(:rendered) { Decidim::ResourcePresenter.new(proposal).plain_locales({ "en" => content }, false) }
 
         it { is_expected.to eq("See ") }
       end
@@ -64,6 +124,12 @@ describe "References in content" do
 
       it { is_expected.to eq("See ") }
     end
+
+    context "when it is not published" do
+      let(:meeting) { create(:meeting, component: create(:meeting_component, participatory_space: process), title: { en: "The title" }) }
+
+      it { is_expected.to eq("See ") }
+    end
   end
 
   describe "to a user" do
@@ -71,6 +137,26 @@ describe "References in content" do
     let(:user) { create(:user, :confirmed, organization: record_organization, nickname: "the_nickname") }
 
     it { is_expected.to include("@the_nickname") }
+
+    context "when the user is deleted" do
+      let(:user) { create(:user, :confirmed, :deleted, organization: record_organization) }
+
+      it { is_expected.to eq("Hi ") }
+    end
+
+    context "when the user is blocked" do
+      let(:user) { create(:user, :confirmed, :blocked, organization: record_organization, nickname: "the_nickname") }
+
+      it { is_expected.to eq("Hi ") }
+
+      context "when it is rendered for the editor" do
+        subject(:rendered) { Decidim::ContentRenderers::UserRenderer.new(content).render(editor: true) }
+
+        it "keeps the reference without the nickname" do
+          expect(rendered).to eq(%(Hi <span data-type="mention" data-id="#{user.to_global_id}" data-label=""></span>))
+        end
+      end
+    end
 
     context "when the user belongs to another organization" do
       let(:record_organization) { other_organization }
@@ -115,6 +201,12 @@ describe "References in content" do
       let(:content) { "See #{proposal.to_global_id}" }
 
       it { is_expected.to eq("See ") }
+
+      context "when it is rendered for the editor" do
+        subject(:rendered) { Decidim::ContentRenderers::MentionResourceRenderer.new(content).render(editor: true) }
+
+        it { is_expected.to eq("See ") }
+      end
     end
 
     context "with a reference to a user" do
