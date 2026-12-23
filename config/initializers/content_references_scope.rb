@@ -10,12 +10,13 @@ module DecidimCfjContentReferencesScope
   end
 
   # Whether the record belongs to the organization content is rendered for.
+  # Nothing is rendered when the organization is not known.
   def self.in_organization?(record)
-    return false if record.nil?
-
     organization = DecidimCfjBlobRendererScope::Current.organization
+    return false if record.nil? || organization.nil?
+
     owner = record.try(:organization)
-    organization.nil? || owner.nil? || owner == organization
+    owner.nil? || owner == organization
   end
 
   module MentionResource

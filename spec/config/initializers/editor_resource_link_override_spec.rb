@@ -18,6 +18,10 @@ describe "Editor resource link override" do
   let(:proposal_gid) { proposal.to_global_id.to_s }
   let(:proposal_url) { Decidim::ResourceLocatorPresenter.new(proposal).url }
 
+  before { DecidimCfjBlobRendererScope::Current.organization = organization }
+
+  after { DecidimCfjBlobRendererScope::Current.reset }
+
   describe "href に入った gid" do
     let(:html) { %(<p><a href="#{proposal_gid}">詳しくはこちら</a></p>) }
 
@@ -70,8 +74,6 @@ describe "Editor resource link override" do
 
     before { DecidimCfjBlobRendererScope::Current.organization = create(:organization) }
 
-    after { DecidimCfjBlobRendererScope::Current.reset }
-
     it "そのままgidを残す" do
       expect(rewrite).to eq(html)
     end
@@ -88,12 +90,18 @@ describe "Editor resource link override" do
   describe "同じ組織のリソースのgidの場合" do
     let(:html) { %(<a href="#{proposal_gid}">x</a>) }
 
-    before { DecidimCfjBlobRendererScope::Current.organization = organization }
-
-    after { DecidimCfjBlobRendererScope::Current.reset }
-
     it "URLにする" do
       expect(rewrite).to include(%(href="#{proposal_url}"))
+    end
+  end
+
+  describe "組織が分からない場合" do
+    let(:html) { %(<a href="#{proposal_gid}">x</a>) }
+
+    before { DecidimCfjBlobRendererScope::Current.reset }
+
+    it "そのままgidを残す" do
+      expect(rewrite).to eq(html)
     end
   end
 

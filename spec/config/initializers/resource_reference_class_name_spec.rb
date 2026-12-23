@@ -9,6 +9,9 @@ describe "References to resources in content" do
   let(:gid) { meeting.to_global_id.to_s }
   let(:content) { "See #{gid}" }
 
+  before { DecidimCfjBlobRendererScope::Current.organization = meeting.organization }
+  after { DecidimCfjBlobRendererScope::Current.reset }
+
   it { is_expected.to include("The title") }
 
   context "when the name of the class is written in another case" do
