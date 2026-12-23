@@ -9,10 +9,18 @@ describe "References in content" do
   let(:other_organization) { create(:organization) }
   let(:record_organization) { organization }
   let(:process) { create(:participatory_process, organization: record_organization) }
+  let(:viewer) { nil }
+  let(:member) { create(:user, :confirmed, organization:) }
 
-  before { DecidimCfjBlobRendererScope::Current.organization = organization }
+  before do
+    DecidimCfjBlobRendererScope::Current.organization = organization
+    RequestStore.store[:current_user] = viewer
+  end
 
-  after { DecidimCfjBlobRendererScope::Current.reset }
+  after do
+    DecidimCfjBlobRendererScope::Current.reset
+    RequestStore.store[:current_user] = nil
+  end
 
   describe "to a proposal" do
     let(:content) { "See #{proposal.to_global_id}" }
@@ -63,6 +71,34 @@ describe "References in content" do
       let(:process) { create(:participatory_process, :unpublished, organization: record_organization) }
 
       it { is_expected.to eq("See ") }
+    end
+
+    context "when its space is restricted" do
+      let(:process) { create(:participatory_process, :restricted, organization: record_organization) }
+
+      it { is_expected.to eq("See ") }
+
+      context "with a member of the space" do
+        let(:viewer) { member }
+
+        before { create(:member, user: member, participatory_space: process) }
+
+        it { is_expected.to include("The title") }
+      end
+
+      context "when it is rendered for the editor" do
+        subject(:rendered) { Decidim::ContentRenderers::MentionResourceRenderer.new(content).render(editor: true) }
+
+        it "keeps the reference without the title" do
+          expect(rendered).to eq(%(See <span data-type="mentionResource" data-id="#{proposal.to_global_id}" data-label=""></span>))
+        end
+      end
+    end
+
+    context "when its space is transparent" do
+      let(:process) { create(:participatory_process, :transparent, organization: record_organization) }
+
+      it { is_expected.to include("The title") }
     end
 
     context "when its component is in the trash" do
@@ -129,6 +165,35 @@ describe "References in content" do
       let(:meeting) { create(:meeting, component: create(:meeting_component, participatory_space: process), title: { en: "The title" }) }
 
       it { is_expected.to eq("See ") }
+    end
+
+    context "when it is private" do
+      let(:meeting) do
+        create(:meeting, :published, private_meeting: true, transparent: false,
+                                     component: create(:meeting_component, participatory_space: process), title: { en: "The title" })
+      end
+
+      it { is_expected.to eq("See ") }
+
+      context "with a user registered in the meeting" do
+        let(:viewer) { member }
+
+        before { create(:registration, meeting:, user: member) }
+
+        it { is_expected.to include("The title") }
+      end
+
+      context "with another user" do
+        let(:viewer) { member }
+
+        it { is_expected.to eq("See ") }
+      end
+
+      context "when it is transparent" do
+        before { meeting.update!(transparent: true) }
+
+        it { is_expected.to include("The title") }
+      end
     end
   end
 
