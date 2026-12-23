@@ -1,5 +1,22 @@
 # Change Log
 
+## [1.24.0](https://github.com/codeforjapan/decidim-cfj/compare/v1.23.3...v1.24.0) (2026-12-23)
+
+
+### Features
+
+* decidim-templates を入れ、アンケート・提案の回答・ブロックの理由文のテンプレートを使えるようにする ([#1062](https://github.com/codeforjapan/decidim-cfj/issues/1062)) ([4fc700f](https://github.com/codeforjapan/decidim-cfj/commit/4fc700ff894fcc33fe90daaced1634676b5b34dc))
+
+
+### Bug Fixes
+
+* check the organization of the records referenced in content ([#1069](https://github.com/codeforjapan/decidim-cfj/issues/1069)) ([185cd25](https://github.com/codeforjapan/decidim-cfj/commit/185cd2512e2e4fc5853319b63e571d0367c32048))
+* HTML ブロックで &lt;style&gt; と &lt;svg&gt; を表示できるようにする ([#1060](https://github.com/codeforjapan/decidim-cfj/issues/1060)) ([6193fd6](https://github.com/codeforjapan/decidim-cfj/commit/6193fd6fce02ea8b951d6265f9aca82a25797dce))
+* keep the image variation when content rendered for the editor is saved ([#1059](https://github.com/codeforjapan/decidim-cfj/issues/1059)) ([5b13465](https://github.com/codeforjapan/decidim-cfj/commit/5b13465b6ba0319a40f39cb27290c57a45df5b4d))
+* leave a GlobalID that names an unknown class as it is in content ([#1071](https://github.com/codeforjapan/decidim-cfj/issues/1071)) ([e0bdb6c](https://github.com/codeforjapan/decidim-cfj/commit/e0bdb6ce5a604e5594e369b906bf9ab410b0d80d))
+* アンケート回答と非公開ミーティングの添付ファイルを非公開ダウンロードに変更 ([#1075](https://github.com/codeforjapan/decidim-cfj/issues/1075)) ([0f64d7d](https://github.com/codeforjapan/decidim-cfj/commit/0f64d7da637c55cd0e323a4a01c1b41896f5feda))
+* 組織不明の場合は本文中の参照を表示しない ([#1073](https://github.com/codeforjapan/decidim-cfj/issues/1073)) ([8147c50](https://github.com/codeforjapan/decidim-cfj/commit/8147c50769e49b3ca891ba94c42aa28ecb9b1192))
+
 ## [1.23.3](https://github.com/codeforjapan/decidim-cfj/compare/v1.23.2...v1.23.3) (2026-12-17)
 
 
