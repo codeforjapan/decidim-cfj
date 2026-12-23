@@ -83,7 +83,7 @@ module DecidimCfjEditorResourceLink
     return if public_only && PUBLIC_MODELS.exclude?(global_id.model_name)
 
     resource = GlobalID::Locator.locate(global_id)
-    return if resource.blank?
+    return unless DecidimCfjContentReferencesScope.in_organization?(resource)
     return if public_only && !publicly_visible?(resource)
 
     Decidim::ResourceLocatorPresenter.new(resource).url
