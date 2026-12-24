@@ -1,5 +1,13 @@
 # Change Log
 
+## [1.24.1](https://github.com/codeforjapan/decidim-cfj/compare/v1.24.0...v1.24.1) (2026-12-24)
+
+
+### Bug Fixes
+
+* keep more of the references that are not rendered when content is edited ([#1077](https://github.com/codeforjapan/decidim-cfj/issues/1077)) ([3403060](https://github.com/codeforjapan/decidim-cfj/commit/34030607df6e939000d1c97141649693e0be508f))
+* render no reference in content to a record that is not published ([#1076](https://github.com/codeforjapan/decidim-cfj/issues/1076)) ([3974635](https://github.com/codeforjapan/decidim-cfj/commit/3974635e9870762a9f117bc5bfddd892832397f4))
+
 ## [1.24.0](https://github.com/codeforjapan/decidim-cfj/compare/v1.23.3...v1.24.0) (2026-12-23)
 
 
