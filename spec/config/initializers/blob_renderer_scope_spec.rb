@@ -74,6 +74,63 @@ RSpec.describe "BlobRenderer scope" do
     end
   end
 
+  context "with an attachment of a proposal" do
+    let(:process) { create(:participatory_process, organization:) }
+    let(:component) { create(:proposal_component, participatory_space: process) }
+    let(:proposal) { create(:proposal, component:) }
+    let(:blob) { proposal_attachment.file.blob }
+    let(:proposal_attachment) do
+      Decidim::Attachment.create!(attached_to: proposal, title: { en: "Doc" }, description: { en: "Doc" }, file: pdf, content_type: "application/pdf")
+    end
+
+    it { is_expected.to include("/rails/active_storage/") }
+
+    context "when the proposal is not published" do
+      let(:proposal) { create(:proposal, :unpublished, component:) }
+
+      it { is_expected.to eq(source) }
+
+      it "keeps the GlobalID in the editor" do
+        expect(Decidim::ContentRenderers::BlobRenderer.new(source).render(editor: true)).to eq(source)
+      end
+
+      it "is still found as a record of the organization" do
+        expect(DecidimCfjBlobRendererScope.record_for(blob, organization)).to eq(proposal_attachment)
+      end
+
+      context "when the blob is also attached to a published proposal" do
+        before { Decidim::Attachment.create!(attached_to: create(:proposal, component:), title: { en: "Doc" }, description: { en: "Doc" }, file: blob, content_type: "application/pdf") }
+
+        it { is_expected.to include("/rails/active_storage/") }
+      end
+    end
+
+    context "when the proposal is hidden" do
+      before { create(:moderation, reportable: proposal, hidden_at: Time.current) }
+
+      it { is_expected.to eq(source) }
+    end
+
+    context "when the component is not published" do
+      let(:component) { create(:proposal_component, :unpublished, participatory_space: process) }
+
+      it { is_expected.to eq(source) }
+    end
+
+    context "when the space is not published" do
+      let(:process) { create(:participatory_process, :unpublished, organization:) }
+
+      it { is_expected.to eq(source) }
+    end
+
+    context "when the space is restricted and the proposal is not published" do
+      let(:process) { create(:participatory_process, :restricted, organization:) }
+      let(:proposal) { create(:proposal, :unpublished, component:) }
+
+      it { is_expected.to eq(source) }
+    end
+  end
+
   context "with a verification attachment" do
     let(:blob) { verification_attachment_blob(organization) }
 

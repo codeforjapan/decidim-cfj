@@ -33,12 +33,29 @@ module DecidimCfjBlobRendererScope
     Current.editor = previous
   end
 
+  # The first record of the blob in the organization, whether it is published
+  # or not.
   def self.record_for(blob, organization)
-    return unless blob.is_a?(ActiveStorage::Blob)
+    records_for(blob, organization).first
+  end
 
-    source_of(blob).attachments.where(record_type: ALLOWED_RECORD_TYPES).includes(:record).filter_map(&:record).find do |record|
+  # The first record of the blob that is published and not hidden.
+  def self.published_record_for(blob, organization)
+    records_for(blob, organization).find { |record| published?(record) }
+  end
+
+  def self.records_for(blob, organization)
+    return [] unless blob.is_a?(ActiveStorage::Blob)
+
+    source_of(blob).attachments.where(record_type: ALLOWED_RECORD_TYPES).includes(:record).filter_map(&:record).select do |record|
       shown_in?(record, organization)
     end
+  end
+
+  # An attachment is as public as the record it is attached to. Who can see that
+  # record is checked by the private download.
+  def self.published?(record)
+    !record.is_a?(Decidim::Attachment) || DecidimCfjContentReferencesScope.published_and_not_hidden?(record.attached_to)
   end
 
   # The image of a variant is shown as the blob it was made from. Saving
@@ -79,7 +96,7 @@ module DecidimCfjBlobRendererScope
   def blob_url(blob, variation = nil)
     @cfj_blob_records ||= {}
     key = blob.try(:id)
-    @cfj_blob_records[key] = DecidimCfjBlobRendererScope.record_for(blob, Current.organization) unless @cfj_blob_records.has_key?(key)
+    @cfj_blob_records[key] = DecidimCfjBlobRendererScope.published_record_for(blob, Current.organization) unless @cfj_blob_records.has_key?(key)
     record = @cfj_blob_records[key]
     raise Hidden unless record
     return record.url if record.is_a?(Decidim::Attachment) && record.private_download_required?

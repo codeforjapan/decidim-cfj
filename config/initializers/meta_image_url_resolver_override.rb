@@ -33,7 +33,7 @@ Rails.application.config.to_prepare do
       return unless blob_id
 
       blob = ActiveStorage::Blob.find_by(id: blob_id)
-      record = DecidimCfjBlobRendererScope.record_for(blob, organization)
+      record = DecidimCfjBlobRendererScope.published_record_for(blob, organization)
       return if record.nil? || (record.is_a?(Decidim::Attachment) && record.private_download_required?)
 
       blob
