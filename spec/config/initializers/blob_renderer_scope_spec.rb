@@ -591,10 +591,16 @@ RSpec.describe "BlobRenderer scope" do
   context "without a current organization" do
     let(:current_organization) { nil }
 
-    context "with an editor image of any organization" do
-      let(:blob) { editor_image_blob(other_organization) }
+    context "with an editor image" do
+      let(:blob) { editor_image_blob(organization) }
 
-      it { is_expected.to include("/rails/active_storage/") }
+      it { is_expected.to eq(source) }
+    end
+
+    context "with an attachment of a public space" do
+      let(:blob) { attachment_blob(organization) }
+
+      it { is_expected.to eq(source) }
     end
 
     context "with a verification attachment" do
