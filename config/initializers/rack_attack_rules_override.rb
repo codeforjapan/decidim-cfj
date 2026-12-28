@@ -4,6 +4,7 @@
 # - IP で数えるルールは、request.ip（CloudFront のエッジの IP）ではなく CloudFront-Viewer-Address の IP で数える。
 #   ALB は CloudFront を通らないリクエストを拒否する。IPv6 は /64 ごとにまとめる
 # - メールごとの制限を、0.32 でロケール付きになったパスと JSON の本文にも効かせる（本家 develop の #17933 と同じ）
+# - CSP の違反の報告は、画面の閲覧の回数に数えず、別の回数で制限する
 require "ipaddr"
 
 module DecidimCfjRackAttackRules
@@ -65,7 +66,11 @@ module DecidimCfjRackAttackRules
 
   def self.register!(configuration = Rack::Attack.configuration)
     configuration.throttle("requests by ip", limit: Decidim.throttling_max_requests, period: Decidim.throttling_period) do |request|
-      client_ip(request)
+      client_ip(request) unless request.path == DecidimCfjCspReportOnly::REPORT_PATH
+    end
+
+    configuration.throttle("limit csp reports per ip", limit: 30, period: 60.seconds) do |request|
+      client_ip(request) if request.path == DecidimCfjCspReportOnly::REPORT_PATH
     end
 
     configuration.throttle("limit logins per email", limit: 5, period: 60.seconds) do |request|
