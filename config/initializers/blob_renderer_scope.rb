@@ -10,7 +10,7 @@ module DecidimCfjBlobRendererScope
   class Hidden < StandardError; end
 
   class Current < ActiveSupport::CurrentAttributes
-    attribute :organization, :editor
+    attribute :organization, :editor, :viewer_dependent
   end
 
   class Middleware
