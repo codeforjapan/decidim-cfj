@@ -1,5 +1,14 @@
 # Change Log
 
+## [1.24.2](https://github.com/codeforjapan/decidim-cfj/compare/v1.24.1...v1.24.2) (2026-12-28)
+
+
+### Bug Fixes
+
+* keep what is shown to other users from depending on the viewer ([#1081](https://github.com/codeforjapan/decidim-cfj/issues/1081)) ([025d137](https://github.com/codeforjapan/decidim-cfj/commit/025d137057b45be663d7d60c306a3d2ab9a1e718))
+* render a reference in content only for the users who can see the record ([#1080](https://github.com/codeforjapan/decidim-cfj/issues/1080)) ([af5cd61](https://github.com/codeforjapan/decidim-cfj/commit/af5cd6154a2c53c4194e2d9c39c28aef147daab9))
+* show no attachment in content when its record is not published ([#1083](https://github.com/codeforjapan/decidim-cfj/issues/1083)) ([653feb4](https://github.com/codeforjapan/decidim-cfj/commit/653feb4d6046612bc6fdb4573ebdd122e7e9afff))
+
 ## [1.24.1](https://github.com/codeforjapan/decidim-cfj/compare/v1.24.0...v1.24.1) (2026-12-24)
 
 
