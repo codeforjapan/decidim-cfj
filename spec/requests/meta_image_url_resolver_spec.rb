@@ -113,6 +113,19 @@ RSpec.describe "Meta image of a blog post" do
     end
   end
 
+  context "when the image is the GlobalID of an attachment of a space that is not published" do
+    let(:image_blob) do
+      unpublished_process = create(:participatory_process, :unpublished, organization:)
+      Decidim::Attachment.create!(attached_to: unpublished_process, title: { en: "Photo" }, description: { en: "Photo" },
+                                  file: Decidim::Dev.test_file("city.jpeg", "image/jpeg"), content_type: "image/jpeg").file.blob
+    end
+    let(:image_src) { image_blob.to_global_id.to_s }
+
+    it "does not pick the blob" do
+      expect(description_blob).to be_nil
+    end
+  end
+
   ["?a=1", ".jpg", "abc"].each do |suffix|
     context "when the GlobalID of a blob that is not an editor image ends with #{suffix}" do
       let(:image_blob) { create_file_blob(filename: "city.jpeg") }
