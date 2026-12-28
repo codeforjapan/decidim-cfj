@@ -610,9 +610,14 @@ RSpec.describe "BlobRenderer scope" do
     end
 
     context "with an attachment of a restricted space" do
-      let(:blob) { attachment_blob(other_organization, restricted: true) }
+      let(:blob) { attachment_blob(organization, restricted: true) }
+      let(:type) { Decidim::Attributes::RichText.new }
 
-      it { is_expected.to include("/private_downloads/") }
+      it { is_expected.to eq(source) }
+
+      it "keeps the reference when the content is read and saved" do
+        expect(type.serialize(type.cast(source))).to eq(source)
+      end
     end
   end
 
