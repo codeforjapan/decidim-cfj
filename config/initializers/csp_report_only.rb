@@ -5,10 +5,11 @@
 # 何もブロックしない。* を外すときは、ADDITIONS を decidim.rb に移してこのファイルを消す。
 module DecidimCfjCspReportOnly
   REPORT_PATH = "/csp-violation-reports"
+  SKIPPED_PATH = %r{\A/sidekiq(/|\z)}
   MAX_BODY = 16.kilobytes
   MAX_VALUE = 300
 
-  bucket = ENV.fetch("AWS_BUCKET_NAME", nil)
+  bucket = ENV.fetch("AWS_BUCKET_NAME", "cfj-decidim")
 
   ADDITIONS = {
     "script-src" => %w(www.googletagmanager.com cdnjs.cloudflare.com),
@@ -18,8 +19,8 @@ module DecidimCfjCspReportOnly
     "media-src" => %w(https:),
     "connect-src" => [
       "*.google-analytics.com", "*.analytics.google.com", "www.googletagmanager.com", "bam.nr-data.net",
-      ("https://#{bucket}.s3.ap-northeast-1.amazonaws.com" if bucket.present?)
-    ].compact,
+      "https://#{bucket}.s3.ap-northeast-1.amazonaws.com"
+    ],
     "frame-ancestors" => ["'self'"],
     "base-uri" => ["'self'"],
     "object-src" => ["'none'"],
@@ -68,7 +69,10 @@ module DecidimCfjCspReportOnly
     end
 
     def call(env)
+      skipped = env["PATH_INFO"].to_s.match?(SKIPPED_PATH)
       status, headers, body = @app.call(env)
+      return [status, headers, body] if skipped
+
       policy = headers["content-security-policy"]
       headers["content-security-policy-report-only"] = DecidimCfjCspReportOnly.report_only_policy(policy) if policy.present?
       [status, headers, body]

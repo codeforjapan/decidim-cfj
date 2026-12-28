@@ -30,6 +30,7 @@ RSpec.describe "Content-Security-Policy-Report-Only" do
       expect(report_only["font-src"]).to include("fonts.gstatic.com")
       expect(report_only["img-src"]).to include("https:", "data:")
       expect(report_only["frame-src"]).to include("embed.example.org", "www.youtube-nocookie.com")
+      expect(report_only["connect-src"]).to include("https://#{ENV.fetch("AWS_BUCKET_NAME", "cfj-decidim")}.s3.ap-northeast-1.amazonaws.com")
       expect(report_only["frame-ancestors"]).to eq(["'self'"])
       expect(report_only["object-src"]).to eq(["'none'"])
       expect(report_only["report-uri"]).to eq(["/csp-violation-reports"])
@@ -41,10 +42,35 @@ RSpec.describe "Content-Security-Policy-Report-Only" do
       expect(response.headers["Content-Security-Policy-Report-Only"]).to include("frame-ancestors 'self'")
     end
 
-    it "is added outside ShowExceptions, so that the error pages also get it" do
+    context "when the error pages are rendered" do
+      around do |example|
+        env_config = Rails.application.env_config
+        original = env_config.slice("action_dispatch.show_exceptions", "action_dispatch.show_detailed_exceptions")
+        env_config.merge!("action_dispatch.show_exceptions" => :all, "action_dispatch.show_detailed_exceptions" => false)
+        example.run
+      ensure
+        env_config.merge!(original)
+      end
+
+      it "is added to the not found page" do
+        get "/ja/no-such-page"
+
+        expect(response).to have_http_status(:not_found)
+        expect(response.headers["Content-Security-Policy"]).to be_present
+        expect(response.headers["Content-Security-Policy-Report-Only"]).to include("frame-ancestors 'self'")
+      end
+    end
+
+    it "is not added to the Sidekiq pages" do
+      app = ->(_env) { [200, Rack::Headers["content-security-policy" => "default-src 'self' *"], []] }
+      _, headers, = DecidimCfjCspReportOnly::HeaderMiddleware.new(app).call(Rack::MockRequest.env_for("/sidekiq/queues"))
+
+      expect(headers["content-security-policy-report-only"]).to be_nil
+    end
+
+    it "receives the reports inside Rack::Attack" do
       stack = Rails.application.middleware.map(&:klass)
 
-      expect(stack.index(DecidimCfjCspReportOnly::HeaderMiddleware)).to be < stack.index(ActionDispatch::ShowExceptions)
       expect(stack.index(DecidimCfjCspReportOnly::ReportMiddleware)).to be > stack.index(Rack::Attack)
     end
 
