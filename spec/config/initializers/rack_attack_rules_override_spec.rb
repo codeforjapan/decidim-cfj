@@ -66,6 +66,27 @@ RSpec.describe "Rack::Attack rules override" do
       throttle = configuration.throttles.fetch(throttle_name)
       expect([throttle.limit, throttle.period]).to eq([Decidim.throttling_max_requests, Decidim.throttling_period])
     end
+
+    context "with a CSP report" do
+      let(:path) { "/csp-violation-reports" }
+      let(:http_method) { "POST" }
+
+      it { is_expected.to be_nil }
+    end
+  end
+
+  describe "limit csp reports per ip" do
+    let(:throttle_name) { "limit csp reports per ip" }
+    let(:path) { "/csp-violation-reports" }
+    let(:http_method) { "POST" }
+
+    it { is_expected.to eq("198.51.100.10") }
+
+    context "with another path" do
+      let(:path) { "/ja" }
+
+      it { is_expected.to be_nil }
+    end
   end
 
   describe "limit logins per email" do

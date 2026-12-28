@@ -37,7 +37,8 @@ module DecidimCfjCspReportOnly
   end
 
   def self.log_report(body)
-    report = JSON.parse(body)["csp-report"]
+    parsed = JSON.parse(body.to_s.dup.force_encoding(Encoding::UTF_8).scrub)
+    report = parsed["csp-report"] if parsed.is_a?(Hash)
     return unless report.is_a?(Hash)
 
     fields = {
@@ -57,26 +58,31 @@ module DecidimCfjCspReportOnly
   def self.clean(value)
     return if value.blank?
 
-    value.to_s.split(/[?#]/, 2).first.truncate(MAX_VALUE)
+    value.to_s.scrub.split(/[?#]/, 2).first.truncate(MAX_VALUE)
   end
 
-  class Middleware
+  # エラー画面にも付くように、ShowExceptions の外側に置く。
+  class HeaderMiddleware
     def initialize(app)
       @app = app
     end
 
     def call(env)
-      return receive_report(env) if env["PATH_INFO"] == REPORT_PATH
-
       status, headers, body = @app.call(env)
       policy = headers["content-security-policy"]
       headers["content-security-policy-report-only"] = DecidimCfjCspReportOnly.report_only_policy(policy) if policy.present?
       [status, headers, body]
     end
+  end
 
-    private
+  # Rack::Attack で回数を制限できるように、その内側に置く。
+  class ReportMiddleware
+    def initialize(app)
+      @app = app
+    end
 
-    def receive_report(env)
+    def call(env)
+      return @app.call(env) unless env["PATH_INFO"] == REPORT_PATH
       return [405, { "content-type" => "text/plain" }, ["Method Not Allowed"]] unless env["REQUEST_METHOD"] == "POST"
 
       body = env["rack.input"]&.read(MAX_BODY)
@@ -86,4 +92,5 @@ module DecidimCfjCspReportOnly
   end
 end
 
-Rails.application.config.middleware.use DecidimCfjCspReportOnly::Middleware
+Rails.application.config.middleware.insert_before ActionDispatch::ShowExceptions, DecidimCfjCspReportOnly::HeaderMiddleware
+Rails.application.config.middleware.use DecidimCfjCspReportOnly::ReportMiddleware

@@ -41,10 +41,18 @@ RSpec.describe "Content-Security-Policy-Report-Only" do
       expect(response.headers["Content-Security-Policy-Report-Only"]).to include("frame-ancestors 'self'")
     end
 
-    it "is not added when there is no enforced policy" do
-      get "/csp-violation-reports"
+    it "is added outside ShowExceptions, so that the error pages also get it" do
+      stack = Rails.application.middleware.map(&:klass)
 
-      expect(response).to have_http_status(:method_not_allowed)
+      expect(stack.index(DecidimCfjCspReportOnly::HeaderMiddleware)).to be < stack.index(ActionDispatch::ShowExceptions)
+      expect(stack.index(DecidimCfjCspReportOnly::ReportMiddleware)).to be > stack.index(Rack::Attack)
+    end
+
+    it "is not added when there is no enforced policy" do
+      get "/"
+
+      expect(response).to have_http_status(:redirect)
+      expect(response.headers["Content-Security-Policy"]).to be_nil
       expect(response.headers["Content-Security-Policy-Report-Only"]).to be_nil
     end
   end
@@ -78,13 +86,31 @@ RSpec.describe "Content-Security-Policy-Report-Only" do
       expect(Rails.logger).to have_received(:info).with("[CSP-REPORT] #{logged.to_json}")
     end
 
-    it "ignores a body that is not a report" do
-      allow(Rails.logger).to receive(:info)
+    ["not json", "[]", "null", "123", %([{"type":"csp-violation","body":{}}])].each do |body|
+      it "ignores #{body.inspect}" do
+        allow(Rails.logger).to receive(:info)
 
-      post "/csp-violation-reports", params: "not json", headers: { "CONTENT_TYPE" => "application/csp-report" }
+        post "/csp-violation-reports", params: body, headers: { "CONTENT_TYPE" => "application/csp-report" }
+
+        expect(response).to have_http_status(:no_content)
+        expect(Rails.logger).not_to have_received(:info).with(/CSP-REPORT/)
+      end
+    end
+
+    it "logs a report that is not valid UTF-8" do
+      allow(Rails.logger).to receive(:info)
+      body = %({"csp-report":{"blocked-uri":"https://example.com/\xFF?x","effective-directive":"img-src"}}).b
+
+      post "/csp-violation-reports", params: body, headers: { "CONTENT_TYPE" => "application/csp-report" }
 
       expect(response).to have_http_status(:no_content)
-      expect(Rails.logger).not_to have_received(:info).with(/CSP-REPORT/)
+      expect(Rails.logger).to have_received(:info).with(%([CSP-REPORT] {"directive":"img-src","blocked":"https://example.com/�"}))
+    end
+
+    it "rejects other methods" do
+      get "/csp-violation-reports"
+
+      expect(response).to have_http_status(:method_not_allowed)
     end
   end
 end
