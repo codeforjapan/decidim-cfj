@@ -1,13 +1,41 @@
 # frozen_string_literal: true
 
-# Checks the organization and the publication of a proposal, a meeting or a
-# user referenced in content when the reference is rendered, as
-# decidim/decidim#18228 does.
+# Checks the organization, the publication and the visibility for the viewer
+# of a proposal, a meeting or a user referenced in content when the reference
+# is rendered, as decidim/decidim#18228 does.
 module DecidimCfjContentReferencesScope
   # The record of a GlobalID, when the reference is rendered.
   def self.resource(gid)
     record = GlobalID::Locator.locate(gid)
-    record if in_organization?(record) && published_and_not_hidden?(record)
+    record if in_organization?(record) && published_and_not_hidden?(record) && visible_to_viewer?(record)
+  end
+
+  # The user content is rendered for, kept by DecidimCfjStoreCurrentViewer.
+  # Nobody is signed in outside a request.
+  def self.viewer
+    RequestStore.store[:current_user]
+  end
+
+  # Whether the viewer can see the record in its space, and the record itself
+  # when it is a private meeting.
+  def self.visible_to_viewer?(record)
+    participable?(record) && visible_for_viewer?(record)
+  end
+
+  def self.participable?(record)
+    return record.can_participate_in_space?(viewer) if record.respond_to?(:can_participate_in_space?)
+
+    space = record.try(:participatory_space)
+    space.blank? || space.try(:access_mode_visible?) || !space.respond_to?(:can_participate?) || space.can_participate?(viewer)
+  end
+
+  # A private meeting that is not transparent is visible to the users who can
+  # visit it.
+  def self.visible_for_viewer?(record)
+    return record.visible_for?(viewer) if record.respond_to?(:visible_for?)
+    return true unless record.try(:private_meeting?) && !record.transparent?
+
+    viewer.present? && record.current_user_can_visit_meeting?(viewer)
   end
 
   # Whether the record belongs to the organization content is rendered for.
@@ -128,7 +156,29 @@ module DecidimCfjContentReferencesScope
   end
 end
 
+# Keeps the user of the request for the renderers, which are used from
+# presenters, cells and models.
+module DecidimCfjStoreCurrentViewer
+  extend ActiveSupport::Concern
+
+  included do
+    around_action :cfj_with_current_viewer
+  end
+
+  private
+
+  def cfj_with_current_viewer
+    RequestStore.store[:current_user] = respond_to?(:current_user) ? current_user : nil
+    yield
+  ensure
+    RequestStore.store[:current_user] = nil
+  end
+end
+
 Rails.application.config.to_prepare do
+  [Decidim::ApplicationController, Decidim::Admin::ApplicationController, Decidim::Api::ApplicationController].each do |controller|
+    controller.include(DecidimCfjStoreCurrentViewer) unless controller.include?(DecidimCfjStoreCurrentViewer)
+  end
   Decidim::ContentRenderers::MentionResourceRenderer.prepend(DecidimCfjContentReferencesScope::MentionResource)
   Decidim::ContentRenderers::UserRenderer.prepend(DecidimCfjContentReferencesScope::UserMention)
   Decidim::ContentRenderers::ResourceRenderer.prepend(DecidimCfjContentReferencesScope::ResourceReference)
