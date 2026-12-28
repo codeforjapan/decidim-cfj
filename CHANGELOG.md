@@ -1,5 +1,12 @@
 # Change Log
 
+## [1.25.0](https://github.com/codeforjapan/decidim-cfj/compare/v1.24.2...v1.25.0) (2026-12-28)
+
+
+### Features
+
+* * を外した後の CSP を Report-Only で出し、違反の報告をログに残す ([#1085](https://github.com/codeforjapan/decidim-cfj/issues/1085)) ([ec58178](https://github.com/codeforjapan/decidim-cfj/commit/ec58178a50cb266a20ebe80c7e52144a01349cfd))
+
 ## [1.24.2](https://github.com/codeforjapan/decidim-cfj/compare/v1.24.1...v1.24.2) (2026-12-28)
 
 
