@@ -25,13 +25,14 @@ RSpec.describe "Content-Security-Policy-Report-Only" do
 
       expect(enforced["script-src"]).to include("*")
       expect(report_only.values.flatten).not_to include("*")
-      expect(report_only["script-src"]).to include("'self'", "'unsafe-inline'", "www.googletagmanager.com")
-      expect(report_only["style-src"]).to include("fonts.googleapis.com")
+      expect(report_only["script-src"]).to include("'self'", "'unsafe-inline'", "www.googletagmanager.com", "cdnjs.cloudflare.com")
       expect(report_only["font-src"]).to include("fonts.gstatic.com")
       expect(report_only["img-src"]).to include("https:", "data:")
+      expect(report_only["media-src"]).to include("https:")
       expect(report_only["frame-src"]).to include("embed.example.org", "www.youtube-nocookie.com")
       expect(report_only["connect-src"]).to include("https://#{ENV.fetch("AWS_BUCKET_NAME", "cfj-decidim")}.s3.ap-northeast-1.amazonaws.com")
       expect(report_only["frame-ancestors"]).to eq(["'self'"])
+      expect(report_only["base-uri"]).to eq(["'self'"])
       expect(report_only["object-src"]).to eq(["'none'"])
       expect(report_only["report-uri"]).to eq(["/csp-violation-reports"])
     end
@@ -56,6 +57,16 @@ RSpec.describe "Content-Security-Policy-Report-Only" do
         get "/ja/no-such-page"
 
         expect(response).to have_http_status(:not_found)
+        expect(response.headers["Content-Security-Policy"]).to be_present
+        expect(response.headers["Content-Security-Policy-Report-Only"]).to include("frame-ancestors 'self'")
+      end
+
+      it "is added to the internal server error page" do
+        allow_any_instance_of(Decidim::PagesController).to receive(:index).and_raise("boom") # rubocop:disable RSpec/AnyInstance
+
+        get "/ja/pages"
+
+        expect(response).to have_http_status(:internal_server_error)
         expect(response.headers["Content-Security-Policy"]).to be_present
         expect(response.headers["Content-Security-Policy-Report-Only"]).to include("frame-ancestors 'self'")
       end
@@ -131,6 +142,25 @@ RSpec.describe "Content-Security-Policy-Report-Only" do
 
       expect(response).to have_http_status(:no_content)
       expect(Rails.logger).to have_received(:info).with(%([CSP-REPORT] {"directive":"img-src","blocked":"https://example.com/�"}))
+    end
+
+    it "cuts long values" do
+      allow(Rails.logger).to receive(:info)
+      long = "https://example.com/#{"a" * 400}"
+
+      post "/csp-violation-reports", params: { "csp-report" => { "blocked-uri" => long } }.to_json, headers: { "CONTENT_TYPE" => "application/csp-report" }
+
+      expect(Rails.logger).to have_received(:info).with(%([CSP-REPORT] {"blocked":"#{long.truncate(300)}"}))
+    end
+
+    it "reads at most 16 KB of the body" do
+      allow(Rails.logger).to receive(:info)
+      body = { "csp-report" => { "effective-directive" => "img-src", "script-sample" => "a" * 20_000 } }.to_json
+
+      post "/csp-violation-reports", params: body, headers: { "CONTENT_TYPE" => "application/csp-report" }
+
+      expect(response).to have_http_status(:no_content)
+      expect(Rails.logger).not_to have_received(:info).with(/CSP-REPORT/)
     end
 
     it "rejects other methods" do

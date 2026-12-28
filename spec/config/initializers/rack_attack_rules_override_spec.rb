@@ -82,6 +82,11 @@ RSpec.describe "Rack::Attack rules override" do
 
     it { is_expected.to eq("198.51.100.10") }
 
+    it "allows 30 reports a minute" do
+      throttle = configuration.throttles.fetch(throttle_name)
+      expect([throttle.limit, throttle.period]).to eq([30, 60])
+    end
+
     context "with another path" do
       let(:path) { "/ja" }
 
