@@ -1,5 +1,12 @@
 # Change Log
 
+## [1.25.1](https://github.com/codeforjapan/decidim-cfj/compare/v1.25.0...v1.25.1) (2026-12-29)
+
+
+### Bug Fixes
+
+* show no image in content when the organization is not known ([#1094](https://github.com/codeforjapan/decidim-cfj/issues/1094)) ([6895de4](https://github.com/codeforjapan/decidim-cfj/commit/6895de4a63ff4a6c51fb2dbf068aeedb255b9fcc))
+
 ## [1.25.0](https://github.com/codeforjapan/decidim-cfj/compare/v1.24.2...v1.25.0) (2026-12-28)
 
 
