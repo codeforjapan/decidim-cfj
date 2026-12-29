@@ -36,6 +36,12 @@ describe "Content rendered outside a request" do
     subject(:rendered) { create(:proposal_note, proposal:, body: content).formatted_body }
 
     it { is_expected.to include(image.to_global_id.to_s) }
+
+    context "when the image belongs to the organization of the content" do
+      let(:image_organization) { organization }
+
+      it { is_expected.to include("/rails/active_storage/") }
+    end
   end
 
   context "with the title of the resource of an event" do
@@ -44,6 +50,12 @@ describe "Content rendered outside a request" do
     let(:meeting) { create(:meeting, :published, component: meeting_component, title: { en: content }) }
 
     it { is_expected.to include(image.to_global_id.to_s) }
+
+    context "when the image belongs to the organization of the content" do
+      let(:image_organization) { organization }
+
+      it { is_expected.to include("/rails/active_storage/") }
+    end
   end
 
   context "with the fields of a resource that are indexed for the search" do
@@ -52,12 +64,24 @@ describe "Content rendered outside a request" do
     let(:meeting) { create(:meeting, :published, component: meeting_component, description: { en: content }) }
 
     it { is_expected.to include(image.to_global_id.to_s) }
+
+    context "when the image belongs to the organization of the content" do
+      let(:image_organization) { organization }
+
+      it { is_expected.to include("/rails/active_storage/") }
+    end
   end
 
   context "with the content of a presenter" do
     subject(:rendered) { Decidim::ResourcePresenter.new(proposal).plain_locales({ "en" => content }, false) }
 
     it { is_expected.to include(image.to_global_id.to_s) }
+
+    context "when the image belongs to the organization of the content" do
+      let(:image_organization) { organization }
+
+      it { is_expected.to include("/rails/active_storage/") }
+    end
   end
 
   context "with content rendered by a helper" do
@@ -74,6 +98,26 @@ describe "Content rendered outside a request" do
     before { helper.current_organization = organization }
 
     it { is_expected.to include(image.to_global_id.to_s) }
+
+    context "when the image belongs to the organization of the content" do
+      let(:image_organization) { organization }
+
+      it { is_expected.to include("/rails/active_storage/") }
+    end
+  end
+
+  context "with the custom content of the mail that confirms a registration" do
+    subject(:rendered) { Decidim::Meetings::MeetingPresenter.new(meeting).registration_email_custom_content }
+
+    let(:meeting) { create(:meeting, :published, component: meeting_component, registration_email_custom_content: { en: content }) }
+
+    it { is_expected.to include(image.to_global_id.to_s) }
+
+    context "when the image belongs to the organization of the content" do
+      let(:image_organization) { organization }
+
+      it { is_expected.to include("/rails/active_storage/") }
+    end
   end
 
   context "when the request tells the organization" do

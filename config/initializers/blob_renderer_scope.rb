@@ -64,12 +64,13 @@ module DecidimCfjBlobRendererScope
     blob.attachments.find_by(record_type: "ActiveStorage::VariantRecord")&.record&.blob || blob
   end
 
-  # A record whose owner cannot be resolved is not shown.
+  # A record whose owner cannot be resolved is not shown, and neither is any
+  # record when the organization is not known.
   def self.shown_in?(record, organization)
+    return false if organization.nil?
     return false if record.is_a?(Decidim::Attachment) && space_of(record.attached_to).nil?
 
-    owner = record.organization
-    owner.present? && (organization.nil? || owner == organization)
+    record.organization == organization
   rescue NameError, ActiveRecord::RecordNotFound => e
     Rails.logger.warn("[blob_renderer_scope] #{record.class.name}##{record.id} is not shown (#{e.class})")
     false
