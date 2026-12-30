@@ -1,5 +1,12 @@
 # Change Log
 
+## [1.25.2](https://github.com/codeforjapan/decidim-cfj/compare/v1.25.1...v1.25.2) (2026-12-30)
+
+
+### Bug Fixes
+
+* 日本語の訳が無く英語で表示されていた文言に訳を足す ([#1097](https://github.com/codeforjapan/decidim-cfj/issues/1097)) ([1016f1d](https://github.com/codeforjapan/decidim-cfj/commit/1016f1d6e4d2c8a884b48188c9be81ed3ccae3f0))
+
 ## [1.25.1](https://github.com/codeforjapan/decidim-cfj/compare/v1.25.0...v1.25.1) (2026-12-29)
 
 
