@@ -121,7 +121,7 @@ ja:
         project_ids: プロジェクト
       revocations_before_date:
         before_date: 基準日
-        impersonated_only: 代理で参加したユーザーの認証だけを対象にする
+        impersonated_only: 管理対象参加者の認証だけを対象にする
       static_page:
         topic: トピック
       update_organization:
