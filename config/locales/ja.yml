@@ -2,8 +2,55 @@
 ja:
   activemodel:
     attributes:
+      address:
+        full_address: 住所
+      admin:
+        email: メールアドレス
+        name: 名前
+        organization: 組織
+        password: パスワード
+        password_confirmation: パスワード（確認）
+      area:
+        area_type_id: エリアの種類
+      assembly:
+        access_mode: アクセスモード
+        facebook_handler: Facebook のアカウント名
+        github_handler: GitHub のアカウント名
+        instagram_handler: Instagram のアカウント名
+        reference: 参照
+        scopes_enabled: スコープの有効化
+        twitter_handler: X（旧 Twitter）のアカウント名
+        youtube_handler: YouTube のアカウント名
       attachment:
         link: リンク
+      component:
+        permissions: 権限
+      conference:
+        reference: 参照
+        subtitle: サブタイトル
+      conference_speaker:
+        birthday: 生年月日
+        birthplace: 出生地
+        ceased_date: 退任日
+        designation_date: 就任日
+        designation_mode: 選任の方法
+        gender: 性別
+        position_other: その他の役職
+        published_at: 公開日時
+        weight: 並び順の位置
+      conferences:
+        conference_registration:
+          confirmed_at: 確定日時
+        partner:
+          link: リンク
+          logo: ロゴ
+          name: 名前
+          partner_type: パートナーの種類
+          weight: 並び順の位置
+        registration_type:
+          description: 説明
+          price: 価格
+          title: タイトル
       config:
         intergram_for_public: 公開ページでIntergram Chatを有効にする
         validate_body_max_caps_percent: 本文内での大文字の最大許容割合
@@ -14,8 +61,27 @@ ja:
         validate_title_max_marks_together: タイトルで許容される最多連続記号文字数
         validate_title_min_length: タイトルに必要な最小文字数
         validate_title_start_with_caps: タイトルを大文字で始めることを強制する
+      debate:
+        end_date: 終了日時
+        start_date: 開始日時
       import_results:
         file: ファイル
+      media_link:
+        date: 日付
+        link: リンク
+        title: タイトル
+        weight: 並び順の位置
+      meeting:
+        attendees_count: 出席者数
+        attending_organizations: 参加した組織一覧
+        audio_url: 音声の URL
+        closed_at: 終了処理の日時
+        closing_report: 議事録
+        closing_visible: 議事録の公開
+        end_date: 終了日時
+        published_at: 公開日時
+        start_date: 開始日時
+        video_url: 動画の URL
       meeting_registration_invite:
         user_id: 参加者
       member:
@@ -23,19 +89,43 @@ ja:
         role: 肩書き
       newsletter:
         send_to_members: メンバーに送信
+      oauth_application:
+        application_type: アプリケーションの種類
+        decidim_organization_id: 組織
       organization:
+        id_documents_explanation_text: 身分証明書による認証の説明文
+        id_documents_methods: 身分証明書による認証の方法
         mobile_logo: "モバイル版ロゴ"
+        short_name: 短い名前
+      participatory_process:
+        access_mode: アクセスモード
+        scopes_enabled: スコープの有効化
       participatory_process_group:
         promoted: プロモート
       decidim/user:
         name: アカウントID
+      project:
+        budget: 予算
+        decidim_scope_id: スコープ
+      proposal_note:
+        body: 本文
+      proposal_state:
+        title: タイトル
+      proposals_import:
+        origin_component_id: 元のコンポーネント
       question:
         origin_title: 起案者
         origin_url: 元のURL
       result:
+        parent_id: 親の結果
         project_ids: プロジェクト
+      revocations_before_date:
+        before_date: 基準日
+        impersonated_only: 代理で参加したユーザーの認証だけを対象にする
       static_page:
         topic: トピック
+      update_organization:
+        short_name: 短い名前
       user_extension:
         address: 住所
         birth_year: 生年(西暦)
@@ -44,6 +134,14 @@ ja:
         real_name: 本名
       minutes:
         visible: 表示する
+  activerecord:
+    attributes:
+      decidim/oauth_application:
+        authorization_url: 認可 URL
+        authorized_tokens: 発行済みトークン
+    models:
+      decidim/budgets/order:
+        other: 予算への投票
   decidim:
     accountability:
       admin:
@@ -58,6 +156,8 @@ ja:
       conference_copies:
         new:
           select: 複製したいデータを選択してください
+      imports:
+        and: と
       organization_appearance:
         form:
           mobile_logo_help: "モバイル版で表示されるロゴ画像です。推奨サイズ: 360x120px"
@@ -119,6 +219,10 @@ ja:
           address_help: 例) 兵庫県加古川市加古川町
       shared:
         placeholder_email: ''
+    doorkeeper:
+      authorizations:
+        new:
+          by_organization_link_html: '<small class="heading-small">提供元 %{link}</small>'
     endorsement_buttons_cell:
       endorse: オススメする
     events:
@@ -171,6 +275,12 @@ ja:
           bulk_action:
             unhide:
               invalid: モデレーションが選択されていません。
+    newsletter_templates:
+      basic_only_text:
+        body_preview: 本文の見本です。ここにニュースレターの本文が入ります。
+      image_text_cta:
+        body_preview: 本文の見本です。ここにニュースレターの本文が入ります。
+        introduction_preview: 導入文の見本です。ここにニュースレターの導入文が入ります。
     notifications_digest_mailer:
       header:
         real_time: リアルタイム
@@ -818,6 +928,8 @@ ja:
       assemblies:
         index:
           promoted_assemblies: 注目の参加スペース
+      footer:
+        current_organization_img: "%{organization}（ホーム）"
       participatory_processes:
         index:
           promoted_processes: 注目の参加型プロセス

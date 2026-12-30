@@ -38,7 +38,7 @@ ja:
             close_modal: モーダルを閉じる
             description: 直接参加者に連絡する必要がある場合は，表示ボタンをクリックしてメールアドレスを見ることができます．このアクションは記録されます．
             full_name: フルネーム
-            hidden: hidden
+            hidden: 非表示
             show: 表示
             title: 参加者の属性情報を表示
             user_extension: ユーザー属性
