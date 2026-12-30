@@ -45,7 +45,7 @@ ja:
           link: リンク
           logo: ロゴ
           name: 名前
-          partner_type: パートナーの種類
+          partner_type: パートナータイプ
           weight: 並び順の位置
         registration_type:
           description: 説明
@@ -74,14 +74,14 @@ ja:
       meeting:
         attendees_count: 出席者数
         attending_organizations: 参加した組織一覧
-        audio_url: 音声の URL
+        audio_url: 音声URL
         closed_at: 終了処理の日時
         closing_report: 議事録
         closing_visible: 議事録の公開
         end_date: 終了日時
         published_at: 公開日時
         start_date: 開始日時
-        video_url: 動画の URL
+        video_url: 動画URL
       meeting_registration_invite:
         user_id: 参加者
       member:
@@ -222,7 +222,7 @@ ja:
     doorkeeper:
       authorizations:
         new:
-          by_organization_link_html: '<small class="heading-small">提供元 %{link}</small>'
+          by_organization_link_html: 提供元 %{link}
     endorsement_buttons_cell:
       endorse: オススメする
     events:
