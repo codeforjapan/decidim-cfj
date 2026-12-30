@@ -1,8 +1,11 @@
 name: Dependencies PR
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize]
+
+permissions:
+  contents: read
 
 jobs:
   call-reusable-workflow:
@@ -12,6 +15,7 @@ jobs:
       repo_name: ${{ github.event.repository.name }}
       pr_title: ${{ github.event.pull_request.title }}
       pr_url: ${{ github.event.pull_request.html_url }}
+    # dependabot の PR では Dependabot の secret から読まれる
     secrets:
       slack_channel_id: ${{ secrets.SLACK_CHANNEL_ID }}
       slack_bot_token: ${{ secrets.SLACK_BOT_TOKEN }}
