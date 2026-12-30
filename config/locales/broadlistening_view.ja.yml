@@ -1,0 +1,9 @@
+---
+ja:
+  activemodel:
+    attributes:
+      report:
+        description: 説明
+        json_file: JSON ファイル
+        json_text: JSON の内容
+        title: タイトル

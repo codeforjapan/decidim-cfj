@@ -1,4 +1,11 @@
 ja:
+  activemodel:
+    attributes:
+      blueprint_area:
+        color: 色
+        description: 説明
+        link: リンク
+        title: タイトル
   decidim:
     components:
       navigation_maps:

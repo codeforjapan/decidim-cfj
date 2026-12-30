@@ -33,7 +33,7 @@ ja:
             site_url_help: Pol.isの管理画面への直接リンクが機能するように、Pol.isにログインすることを忘れないでください。
         name: Pol.is ディベート
         views:
-          moder: 'Moderation:'
+          moder: "モデレーション:"
     polis:
       admin:
         configuration:

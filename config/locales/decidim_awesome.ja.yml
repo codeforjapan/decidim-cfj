@@ -9,12 +9,14 @@ ja:
         emails: メールアドレス
         file: CSV ファイルをアップロード
       cookie_category:
+        description: 説明
         mandatory: 必須
         slug: ID
         title: カテゴリー名
         total_cookies: Cookie 総数
         visibility: 表示
       cookie_item:
+        description: 説明
         expiration: 有効期限
         name: Cookie 名
         service: サービス
@@ -129,6 +131,10 @@ ja:
           update:
             error: 認証グループの更新でエラーが発生しました！ %{error}
             success: 認証グループを更新しました
+        breadcrumb:
+          cookie_management: クッキー管理
+          edit: 編集
+          new: 新規作成
         checks:
           index:
             decidim-verifications: 本人確認モジュールから
