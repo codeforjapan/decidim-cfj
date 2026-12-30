@@ -500,7 +500,7 @@ GEM
       temple
     erubi (1.13.1)
     escape_utils (1.3.0)
-    excon (1.20.0)
+    excon (1.25.0)
     factory_bot (6.6.0)
       activesupport (>= 6.1.0)
     factory_bot_rails (6.5.1)
@@ -530,7 +530,7 @@ GEM
       activemodel (>= 3.2)
       mime-types (>= 1.0)
     flamegraph (0.9.5)
-    fog-aws (3.33.3)
+    fog-aws (3.33.6)
       base64 (>= 0.2, < 0.4)
       fog-core (~> 2.6)
       fog-json (~> 1.1)
@@ -540,9 +540,9 @@ GEM
       excon (~> 1.10)
       formatador (>= 0.2, < 2.0)
       mime-types
-    fog-json (1.4.0)
+    fog-json (1.5.0)
       fog-core
-      json (~> 2.19)
+      json (>= 2.19, < 4)
     fog-local (0.10.0)
       fog-core (>= 1.27, < 3.0)
     fog-xml (0.1.5)
@@ -675,7 +675,7 @@ GEM
     mime-types (3.7.1)
       logger
       mime-types-data (~> 3.2025, >= 3.2025.0507)
-    mime-types-data (3.2026.1216)
+    mime-types-data (3.2026.1229)
     mini_magick (5.4.1)
       logger
     mini_mime (1.1.5)
@@ -701,11 +701,11 @@ GEM
     newrelic_rpm (10.10.0)
       logger
     nio4r (2.8.1)
-    nokogiri (1.19.7-aarch64-linux-gnu)
+    nokogiri (1.20.0-aarch64-linux-gnu)
       racc (~> 1.4)
-    nokogiri (1.19.7-arm64-darwin)
+    nokogiri (1.20.0-arm64-darwin)
       racc (~> 1.4)
-    nokogiri (1.19.7-x86_64-linux-gnu)
+    nokogiri (1.20.0-x86_64-linux-gnu)
       racc (~> 1.4)
     oauth (1.1.9)
       anonymous_loader (~> 0.1, >= 0.1.5)
