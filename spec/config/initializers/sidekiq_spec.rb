@@ -7,8 +7,12 @@ RSpec.describe "sidekiq initializer" do
   let(:other_handler) { ->(_exception, _context, _config) {} }
   let(:sidekiq_config) { Sidekiq.default_configuration }
   let!(:original_handlers) { sidekiq_config.error_handlers.dup }
+  let!(:original_formatter) { sidekiq_config.logger.formatter }
 
-  after { sidekiq_config.error_handlers.replace(original_handlers) }
+  after do
+    sidekiq_config.error_handlers.replace(original_handlers)
+    sidekiq_config.logger.formatter = original_formatter
+  end
 
   describe "SidekiqErrorContextFilter.install" do
     before do
@@ -36,8 +40,26 @@ RSpec.describe "sidekiq initializer" do
     end
   end
 
-  describe "SidekiqErrorContextFilter.call" do
+  describe "loading the initializer" do
+    before do
+      sidekiq_config.logger.formatter = Sidekiq::Logger::Formatters::Pretty.new
+      load Rails.root.join("config/initializers/sidekiq.rb")
+    end
+
+    it "logs without colors, in the web processes too" do
+      expect(sidekiq_config.logger.formatter).to be_a(Sidekiq::Logger::Formatters::Plain)
+    end
+  end
+
+  # Errors go through Sidekiq's own dispatch, which passes the config.
+  describe "logging an error" do
     let(:output) { StringIO.new }
+    let(:config) do
+      Sidekiq::Config.new.tap do |config|
+        config.logger = Sidekiq::Logger.new(output).tap { |logger| logger.formatter = Sidekiq::Logger::Formatters::Plain.new }
+        SidekiqErrorContextFilter.install(config)
+      end
+    end
     let(:args) do
       [{
         "job_class" => "ActionMailer::MailDeliveryJob",
@@ -47,31 +69,29 @@ RSpec.describe "sidekiq initializer" do
     end
     let(:job) do
       {
-        "class" => "ActiveJob::QueueAdapters::SidekiqAdapter::JobWrapper",
+        "class" => "Sidekiq::ActiveJob::Wrapper",
         "wrapped" => "ActionMailer::MailDeliveryJob",
         "jid" => "abc",
         "queue" => "mailers",
         "args" => args,
         "retry_count" => 2,
-        "error_class" => "RuntimeError",
+        "error_class" => "ArgumentError",
         "error_message" => "Invalid token: #{token}",
         "error_backtrace" => "compressed #{token}",
         "custom_tag" => token
       }
     end
+    let(:context) { { context: "Job raised exception", job:, jobstr: Sidekiq.dump_json(job), other: token } }
 
-    before do
-      allow(sidekiq_config).to receive(:logger).and_return(Logger.new(output))
-      SidekiqErrorContextFilter.call(StandardError.new("boom"), { context: "Job raised exception", job:, jobstr: Sidekiq.dump_json(job) })
-    end
+    before { config.handle_exception(StandardError.new("boom"), context) }
 
     it "logs neither the arguments nor the stored error message" do
       expect(output.string).not_to include(token)
-      expect(output.string).to include("boom")
+      expect(output.string).to include("boom (StandardError)")
     end
 
     it "keeps the job metadata and the ActiveJob class and id" do
-      expect(output.string).to include("abc", "mailers", "RuntimeError", "\"retry_count\":2", "ActionMailer::MailDeliveryJob", "job-1")
+      expect(output.string).to include("abc", "mailers", "\"error_class\" => \"ArgumentError\"", "\"retry_count\" => 2", "ActionMailer::MailDeliveryJob", "job-1")
     end
 
     context "with a plain Sidekiq job" do

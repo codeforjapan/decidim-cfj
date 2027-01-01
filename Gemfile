@@ -69,7 +69,7 @@ group :production do
   # gem "aws-xray-sdk", require: ["aws-xray-sdk/facets/rails/railtie"]
   gem "fog-aws"
   # gem "oj", platform: :mri
-  gem "sidekiq", "~> 7.3.10"
+  gem "sidekiq", "~> 8.1.8"
 end
 
 gem "rubyzip", ">= 1.0.0"
